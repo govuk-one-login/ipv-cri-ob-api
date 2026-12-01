@@ -1073,17 +1073,21 @@ Resources:
       PointInTimeRecoverySpecification:
         PointInTimeRecoveryEnabled: !If [ IsProduction, true, false ]
 
-  WebhookStatusTable:
+  ConsentEventsTable:
     Type: AWS::DynamoDB::Table
     Properties:
-      TableName: !Sub "${AWS::StackName}-webhook-status"
+      TableName: !Sub "${AWS::StackName}-consent-events"
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
         - AttributeName: consentId
           AttributeType: S
+        - AttributeName: recordKey
+          AttributeType: S
       KeySchema:
         - AttributeName: consentId
           KeyType: HASH
+        - AttributeName: recordKey
+          KeyType: RANGE
       SSESpecification:
         SSEEnabled: true
       TimeToLiveSpecification:
@@ -1111,7 +1115,7 @@ Resources:
             - Arn
         maxReceiveCount: 5
       SqsManagedSseEnabled: true
-      VisibilityTimeout: 240
+      VisibilityTimeout: 60
 
   WebhookIngestFunction:
     Type: AWS::Serverless::Function
@@ -1192,6 +1196,82 @@ Resources:
       Action: lambda:InvokeFunction
       FunctionName: !Ref WebhookIngestFunction.Alias
       Principal: apigateway.amazonaws.com
+
+  WebhookProcessorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-webhook-processor"
+      VpcConfig:
+        SecurityGroupIds:
+          - Fn::ImportValue:
+              !Sub "${VpcStackName}-AWSServicesEndpointSecurityGroupId"
+        SubnetIds:
+          - Fn::ImportValue:
+              !Sub "${VpcStackName}-PrivateSubnetIdA"
+          - Fn::ImportValue:
+              !Sub "${VpcStackName}-PrivateSubnetIdB"
+          - Fn::ImportValue:
+              !Sub "${VpcStackName}-PrivateSubnetIdC"
+      Handler: webhook-processor.handler
+      CodeUri: ../
+      Timeout: 10
+      LoggingConfig:
+        LogGroup: !Ref WebhookProcessorFunctionLogGroup
+      Environment:
+        Variables:
+          POWERTOOLS_SERVICE_NAME: !Sub "${CriIdentifier}-webhook-processor"
+          CONSENT_EVENTS_DB_TABLE_NAME: !Ref ConsentEventsTable
+      CodeSigningConfigArn: !If
+        - UseCodeSigning
+        - !Ref CodeSigningConfigArn
+        - !Ref AWS::NoValue
+      AutoPublishAlias: live
+      AutoPublishAliasAllProperties: true
+      Events:
+        Webhooks:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt WebhookQueue.Arn
+            BatchSize: 10
+            MaximumBatchingWindowInSeconds: 0
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+            ScalingConfig:
+              MaximumConcurrency: 5
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - AWSXrayWriteOnlyAccess
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:PutItem
+              Resource: !GetAtt ConsentEventsTable.Arn
+      ProvisionedConcurrencyConfig:
+        !If
+        - AddProvisionedConcurrency
+        - ProvisionedConcurrentExecutions: !FindInMap [ EnvironmentConfiguration, !Ref Environment, provisionedConcurrentExecutions ]
+        - !Ref AWS::NoValue
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: false
+        Sourcemap: true
+        Target: node24
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        EntryPoints:
+          - src/webhooks/handler/webhook-processor.ts
+        External:
+          - "@aws-sdk/*"
+        Banner:
+          - js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);
+
+  WebhookProcessorFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-webhook-processor"
+      RetentionInDays: !FindInMap [ EnvironmentConfiguration, !Ref Environment, logGroupRetentionInDays ]
 
   ####################################################################
   #                                                                  #

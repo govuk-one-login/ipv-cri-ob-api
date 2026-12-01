@@ -25,6 +25,7 @@ export default defineConfig({
             AUDIT_EVENT_NAME_PREFIX: 'OB_CRI_TEST',
             AUDIT_QUEUE_URL: 'https://sqs.example.test/audit',
             BANK_LIST_DB_TABLE_NAME: 'test-bank-list-table',
+            CONSENT_EVENTS_DB_TABLE_NAME: 'test-consent-events-table',
             CONSENTS_DB_TABLE_NAME: 'test-consents-table',
             ENDPOINT_PROFILES: 'STUB',
             IDENTITY_SCORE_DB_TABLE_NAME: 'test-identity-score-table',

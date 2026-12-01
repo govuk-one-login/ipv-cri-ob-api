@@ -1,0 +1,31 @@
+import type { SQSBatchResponse, SQSEvent } from 'aws-lambda'
+
+import { dynamoDBDocumentClient } from '@common/client/dynamodb-client'
+import { latencyRecorder, resultRecorder } from '@common/handler/middleware/recorders'
+import { requireEnv } from '@common/util/env'
+import { injectLambdaContext, logger } from '@govuk-one-login/cri-logger'
+import { logMetrics, metrics } from '@govuk-one-login/cri-metrics'
+import { createConsentEventsRepository } from '@src/webhooks/client/consent-events-repository'
+import { createWebhookProcessingService } from '@src/webhooks/service/webhook-processing-service'
+
+import middy from '@middy/core'
+
+const consentEventsRepository = createConsentEventsRepository(
+  { tableName: requireEnv('CONSENT_EVENTS_DB_TABLE_NAME') },
+  dynamoDBDocumentClient
+)
+
+const webhookProcessingService = createWebhookProcessingService({ consentEventsRepository })
+
+const lambdaHandler = async (event: SQSEvent): Promise<SQSBatchResponse> => {
+  logger.info('Lambda invoked')
+  const batchItemFailures = await webhookProcessingService(event.Records)
+  return { batchItemFailures }
+}
+
+export const handler = middy<SQSEvent, SQSBatchResponse>()
+  .use(latencyRecorder()) // latencyRecorder is first
+  .use(resultRecorder())
+  .use(injectLambdaContext(logger, { resetKeys: true }))
+  .use(logMetrics(metrics, { captureColdStartMetric: true }))
+  .handler(lambdaHandler)

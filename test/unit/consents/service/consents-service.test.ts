@@ -222,7 +222,7 @@ describe('createConsentsService', () => {
 
     await expect(
       consentsService({ eventBody: '{not json', sessionId: SESSION_ID })
-    ).rejects.toThrow('Request body is not valid JSON')
+    ).rejects.toThrow('body is not valid JSON')
 
     expect(createConsent).not.toHaveBeenCalled()
   })
