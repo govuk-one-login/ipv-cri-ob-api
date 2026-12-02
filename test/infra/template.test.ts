@@ -319,6 +319,22 @@ describe('template.yaml WebhookIngestFunction', () => {
   })
 })
 
+describe('template.yaml WebhookProcessorFunction', () => {
+  const props = resources['WebhookProcessorFunction']?.['Properties'] as Record<string, unknown>
+
+  it('has VpcConfig with SecurityGroupIds and SubnetIds', () => {
+    const vpcConfig = props['VpcConfig'] as Record<string, unknown>
+    expect(vpcConfig).toHaveProperty('SecurityGroupIds')
+    expect(vpcConfig).toHaveProperty('SubnetIds')
+  })
+
+  it('has required environment variables', () => {
+    const vars = (props['Environment'] as Record<string, Record<string, unknown>>)?.['Variables']
+    expect(vars).toHaveProperty('POWERTOOLS_SERVICE_NAME')
+    expect(vars).toHaveProperty('CONSENT_EVENTS_DB_TABLE_NAME')
+  })
+})
+
 describe('template.yaml PublicAPI /webhooks method settings', () => {
   it('has a dedicated method setting for /webhooks POST with throttling', () => {
     const props = resources['PublicAPI']?.['Properties'] as Record<string, unknown>
