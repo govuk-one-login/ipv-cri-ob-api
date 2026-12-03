@@ -2,7 +2,7 @@ import type { ConsentEvent, ConsentEventType } from '@src/webhooks/model/consent
 
 import { nowSeconds } from '@common/util/time'
 
-const CONSENT_EVENT_TTL_SECONDS = 3 * 24 * 60 * 60
+export const CONSENT_EVENT_TTL_SECONDS = 3 * 24 * 60 * 60
 
 export interface ConsentEventEntity {
   consentId: string

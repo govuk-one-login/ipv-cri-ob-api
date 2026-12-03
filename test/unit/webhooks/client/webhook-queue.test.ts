@@ -22,10 +22,10 @@ beforeEach(() => {
 describe('webhook-queue', () => {
   describe('publish', () => {
     it('sends message to queue URL with body', async () => {
-      const publisher = createWebhookQueue({
-        client: mockClient as unknown as SQSClient,
-        config: { queueUrl: QUEUE_URL }
-      })
+      const publisher = createWebhookQueue(
+        { queueUrl: QUEUE_URL },
+        mockClient as unknown as SQSClient
+      )
 
       await publisher.publish(EVENT)
 
@@ -37,10 +37,10 @@ describe('webhook-queue', () => {
 
     it('propagates SQS client errors', async () => {
       mockClient.send.mockRejectedValue(new Error('SQS unavailable'))
-      const publisher = createWebhookQueue({
-        client: mockClient as unknown as SQSClient,
-        config: { queueUrl: QUEUE_URL }
-      })
+      const publisher = createWebhookQueue(
+        { queueUrl: QUEUE_URL },
+        mockClient as unknown as SQSClient
+      )
 
       await expect(publisher.publish(EVENT)).rejects.toThrow('SQS unavailable')
     })

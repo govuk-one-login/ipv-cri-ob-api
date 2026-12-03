@@ -1050,6 +1050,35 @@ Resources:
 
   ####################################################################
   #                                                                  #
+  # Identity verification                                            #
+  #                                                                  #
+  ####################################################################
+
+  IdentityVerificationDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "${AWS::StackName}-identity-verification-dlq.fifo"
+      FifoQueue: true
+      MessageRetentionPeriod: 604800
+      SqsManagedSseEnabled: true
+
+  IdentityVerificationQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "${AWS::StackName}-identity-verification.fifo"
+      FifoQueue: true
+      MessageRetentionPeriod: 3600
+      RedrivePolicy:
+        deadLetterTargetArn:
+          Fn::GetAtt:
+            - IdentityVerificationDeadLetterQueue
+            - Arn
+        maxReceiveCount: 5
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 60
+
+  ####################################################################
+  #                                                                  #
   # Webhooks                                                         #
   #                                                                  #
   ####################################################################
@@ -1224,6 +1253,7 @@ Resources:
           AUDIT_QUEUE_URL: !ImportValue txma-infrastructure-AuditEventQueueUrl
           POWERTOOLS_SERVICE_NAME: !Sub "${CriIdentifier}-webhook-processor"
           CONSENT_EVENTS_DB_TABLE_NAME: !Ref ConsentEventsTable
+          IDENTITY_VERIFICATION_QUEUE_URL: !GetAtt IdentityVerificationQueue.QueueUrl
       CodeSigningConfigArn: !If
         - UseCodeSigning
         - !Ref CodeSigningConfigArn
@@ -1246,10 +1276,13 @@ Resources:
         - AWSXrayWriteOnlyAccess
         - SQSSendMessagePolicy:
             QueueName: !ImportValue txma-infrastructure-AuditEventQueueName
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt IdentityVerificationQueue.QueueName
         - Statement:
             - Effect: Allow
               Action:
                 - dynamodb:PutItem
+                - dynamodb:UpdateItem
               Resource: !GetAtt ConsentEventsTable.Arn
         - Statement:
             Effect: Allow

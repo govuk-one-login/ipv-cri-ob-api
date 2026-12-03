@@ -332,6 +332,22 @@ describe('template.yaml WebhookProcessorFunction', () => {
     const vars = (props['Environment'] as Record<string, Record<string, unknown>>)?.['Variables']
     expect(vars).toHaveProperty('POWERTOOLS_SERVICE_NAME')
     expect(vars).toHaveProperty('CONSENT_EVENTS_DB_TABLE_NAME')
+    expect(vars).toHaveProperty('IDENTITY_VERIFICATION_QUEUE_URL')
+  })
+})
+
+describe('template.yaml IdentityVerificationQueue', () => {
+  it('is a FIFO queue', () => {
+    const props = resources['IdentityVerificationQueue']?.['Properties'] as Record<string, unknown>
+    expect(props['FifoQueue']).toBe(true)
+  })
+
+  it('has a FIFO dead letter queue', () => {
+    const props = resources['IdentityVerificationDeadLetterQueue']?.['Properties'] as Record<
+      string,
+      unknown
+    >
+    expect(props['FifoQueue']).toBe(true)
   })
 })
 

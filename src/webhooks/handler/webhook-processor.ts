@@ -1,11 +1,13 @@
 import type { SQSBatchResponse, SQSEvent } from 'aws-lambda'
 
 import { dynamoDBDocumentClient } from '@common/client/dynamodb-client'
+import { sqsClient } from '@common/client/sqs-client'
 import { latencyRecorder, resultRecorder } from '@common/handler/middleware/recorders'
 import { createAuditEventPublisher } from '@common/service/audit-event-publisher'
 import { requireEnv } from '@common/util/env'
 import { injectLambdaContext, logger } from '@govuk-one-login/cri-logger'
 import { logMetrics, metrics } from '@govuk-one-login/cri-metrics'
+import { createIdentityVerificationQueue } from '@src/identity-verification/client/identity-verification-queue'
 import { createConsentEventsRepository } from '@src/webhooks/client/consent-events-repository'
 import { createWebhookProcessingService } from '@src/webhooks/service/webhook-processing-service'
 
@@ -21,9 +23,15 @@ const consentEventsRepository = createConsentEventsRepository(
   dynamoDBDocumentClient
 )
 
+const identityVerificationQueue = createIdentityVerificationQueue(
+  { queueUrl: requireEnv('IDENTITY_VERIFICATION_QUEUE_URL') },
+  sqsClient
+)
+
 const webhookProcessingService = createWebhookProcessingService({
   auditEventPublisher,
-  consentEventsRepository
+  consentEventsRepository,
+  identityVerificationQueue
 })
 
 const lambdaHandler = async (event: SQSEvent): Promise<SQSBatchResponse> => {
