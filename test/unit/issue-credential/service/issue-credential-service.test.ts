@@ -11,15 +11,18 @@ import type {
 } from '@src/issue-credential/service/jwt-envelope-generator'
 import type { VerifiableCredentialBuilder } from '@src/issue-credential/service/verifiable-credential-builder'
 import type { VerifiableCredentialSigner } from '@src/issue-credential/service/verifiable-credential-signer'
+import type { FakeAuditEventPublisher } from '@test-fixtures/audit/audit-event-publisher'
 import type { MockInstance } from 'vitest'
 
 import { SessionNotFoundError } from '@common/error/session-not-found-error'
+import { AuditEvents } from '@common/model/audit-events'
 import { logger } from '@govuk-one-login/cri-logger'
 import { IdentityScoreNotFoundError, PersonDetailsNotFoundError } from '@src/issue-credential/error'
 import {
   createIssueCredentialService,
   type IssueCredentialService
 } from '@src/issue-credential/service/issue-credential-service'
+import { createFakeAuditEventPublisher } from '@test-fixtures/audit/audit-event-publisher'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const buildSession = (overrides: Partial<SessionItem> = {}): SessionItem =>
@@ -79,13 +82,8 @@ const buildClaimSet = (): IdentityCheckCredentialJWTClass => ({
   }
 })
 
-const buildCollaborators = () => ({
-  auditEventPublisher: {
-    publishJourneyEnd: vi
-      .fn<AuditEventPublisher['publishJourneyEnd']>()
-      .mockResolvedValue(undefined),
-    publishVCIssued: vi.fn<AuditEventPublisher['publishVCIssued']>().mockResolvedValue(undefined)
-  },
+const buildCollaborators = (auditEventPublisher: AuditEventPublisher) => ({
+  auditEventPublisher,
   identityScoreRepository: {
     findBySessionId: vi
       .fn<IdentityScoreRepository['findBySessionId']>()
@@ -114,13 +112,15 @@ const buildCollaborators = () => ({
 })
 
 describe('issue-credential-service', () => {
+  let audit: FakeAuditEventPublisher
   let collaborators: ReturnType<typeof buildCollaborators>
   let service: IssueCredentialService
   let infoSpy: MockInstance<typeof logger.info>
   let appendKeysSpy: MockInstance<typeof logger.appendKeys>
 
   beforeEach(() => {
-    collaborators = buildCollaborators()
+    audit = createFakeAuditEventPublisher()
+    collaborators = buildCollaborators(audit.publisher)
     service = createIssueCredentialService(collaborators)
     infoSpy = vi.spyOn(logger, 'info').mockImplementation(() => {})
     appendKeysSpy = vi.spyOn(logger, 'appendKeys').mockImplementation(() => {})
@@ -151,8 +151,7 @@ describe('issue-credential-service', () => {
 
     expect(collaborators.verifiableCredentialBuilder.build).not.toHaveBeenCalled()
     expect(collaborators.verifiableCredentialSigner.sign).not.toHaveBeenCalled()
-    expect(collaborators.auditEventPublisher.publishVCIssued).not.toHaveBeenCalled()
-    expect(collaborators.auditEventPublisher.publishJourneyEnd).not.toHaveBeenCalled()
+    expect(audit.events).toEqual([])
   })
 
   it('throws IdentityScoreNotFoundError when the identity score is missing', async () => {
@@ -164,8 +163,7 @@ describe('issue-credential-service', () => {
 
     expect(collaborators.verifiableCredentialBuilder.build).not.toHaveBeenCalled()
     expect(collaborators.verifiableCredentialSigner.sign).not.toHaveBeenCalled()
-    expect(collaborators.auditEventPublisher.publishVCIssued).not.toHaveBeenCalled()
-    expect(collaborators.auditEventPublisher.publishJourneyEnd).not.toHaveBeenCalled()
+    expect(audit.events).toEqual([])
   })
 
   it('builds, signs and returns the credential on the happy path', async () => {
@@ -204,7 +202,9 @@ describe('issue-credential-service', () => {
 
     await service({ accessToken: 'abc.def.ghi' })
 
-    expect(collaborators.auditEventPublisher.publishVCIssued).toHaveBeenCalledWith({ session })
-    expect(collaborators.auditEventPublisher.publishJourneyEnd).toHaveBeenCalledWith({ session })
+    expect(audit.events).toEqual([
+      { name: AuditEvents.VC_ISSUED, session },
+      { name: AuditEvents.END, session }
+    ])
   })
 })

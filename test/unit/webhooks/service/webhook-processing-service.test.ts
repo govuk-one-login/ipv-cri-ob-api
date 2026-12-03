@@ -1,8 +1,10 @@
 import type { ConsentEventsRepository } from '@src/webhooks/client/consent-events-repository'
 import type { SQSRecord } from 'aws-lambda'
 
+import { AuditEvents } from '@common/model/audit-events'
 import { ConsentEventType } from '@src/webhooks/model/consent-event'
 import { createWebhookProcessingService } from '@src/webhooks/service/webhook-processing-service'
+import { createFakeAuditEventPublisher } from '@test-fixtures/audit/audit-event-publisher'
 import {
   AIS_JOURNEY_ACCOUNT_ID,
   AIS_JOURNEY_CONSENT_ID,
@@ -31,11 +33,13 @@ const buildTestContext = () => {
   const putConsentEventIfNewer = vi
     .fn<ConsentEventsRepository['putConsentEventIfNewer']>()
     .mockResolvedValue(true)
+  const audit = createFakeAuditEventPublisher()
 
   const webhookProcessingService = createWebhookProcessingService({
+    auditEventPublisher: audit.publisher,
     consentEventsRepository: { putConsentEventIfNewer }
   })
-  return { webhookProcessingService, putConsentEventIfNewer }
+  return { audit, webhookProcessingService, putConsentEventIfNewer }
 }
 
 beforeEach(() => {
@@ -118,17 +122,35 @@ describe('createWebhookProcessingService', () => {
     }
   })
 
-  it('succeeds when a newer event is already stored', async () => {
-    const { webhookProcessingService, putConsentEventIfNewer } = buildTestContext()
+  it('publishes a webhook received audit event when a consent event is stored', async () => {
+    const { audit, webhookProcessingService } = buildTestContext()
+
+    await webhookProcessingService([buildRecord('message-1', buildWebhookBody())])
+
+    expect(audit.events).toEqual([{ name: AuditEvents.WEBHOOK_RECEIVED }])
+  })
+
+  it('fails a webhook whose audit event cannot be published', async () => {
+    const { audit, webhookProcessingService } = buildTestContext()
+    audit.publisher.publishWebhookReceived.mockRejectedValue(new Error('SQS unavailable'))
+
+    const result = await webhookProcessingService([buildRecord('message-1', buildWebhookBody())])
+
+    expect(result).toEqual([{ itemIdentifier: 'message-1' }])
+  })
+
+  it('succeeds without publishing when a newer event is already stored', async () => {
+    const { audit, webhookProcessingService, putConsentEventIfNewer } = buildTestContext()
     putConsentEventIfNewer.mockResolvedValue(false)
 
     const result = await webhookProcessingService([buildRecord('message-1', buildWebhookBody())])
 
     expect(result).toEqual([])
+    expect(audit.events).toEqual([])
   })
 
-  it('succeeds without storing an unknown webhook', async () => {
-    const { webhookProcessingService, putConsentEventIfNewer } = buildTestContext()
+  it('succeeds without storing or publishing an unknown webhook', async () => {
+    const { audit, webhookProcessingService, putConsentEventIfNewer } = buildTestContext()
 
     const result = await webhookProcessingService([
       buildRecord('message-1', buildWebhookBody({ record_type: 'PaylinkPayment' }))
@@ -136,6 +158,7 @@ describe('createWebhookProcessingService', () => {
 
     expect(result).toEqual([])
     expect(putConsentEventIfNewer).not.toHaveBeenCalled()
+    expect(audit.events).toEqual([])
   })
 
   it('fails a malformed webhook', async () => {

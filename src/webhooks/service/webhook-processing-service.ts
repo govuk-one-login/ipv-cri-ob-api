@@ -1,3 +1,4 @@
+import type { AuditEventPublisher } from '@common/service/audit-event-publisher'
 import type { ConsentEventsRepository } from '@src/webhooks/client/consent-events-repository'
 import type { SQSBatchItemFailure, SQSRecord } from 'aws-lambda'
 
@@ -9,6 +10,7 @@ import { ecospendWebhookSchema } from '@src/webhooks/model/ecospend/ecospend-web
 export type WebhookProcessingService = (records: SQSRecord[]) => Promise<SQSBatchItemFailure[]>
 
 interface WebhookProcessingServiceCollaborators {
+  auditEventPublisher: AuditEventPublisher
   consentEventsRepository: ConsentEventsRepository
 }
 
@@ -49,6 +51,11 @@ export const createWebhookProcessingService = (
     }
 
     logger.info('Consent event stored', logAttributes)
+    await collaborators.auditEventPublisher.publishWebhookReceived({
+      consentId: consentEvent.consentId,
+      eventType: consentEvent.eventType,
+      eventValue: consentEvent.eventValue
+    })
   }
 
   return async (records) => {

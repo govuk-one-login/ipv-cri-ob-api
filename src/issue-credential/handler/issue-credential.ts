@@ -6,7 +6,7 @@ import { createPersonIdentityRepository } from '@common/client/person-identity-r
 import { createSessionRepository } from '@common/client/session-repository'
 import { latencyRecorder, resultRecorder } from '@common/handler/middleware/recorders'
 import { errorResponder } from '@common/handler/middleware/responders'
-import { auditEventPublisher } from '@common/service/audit-event-publisher'
+import { createAuditEventPublisher } from '@common/service/audit-event-publisher'
 import { requireEnv } from '@common/util/env'
 import { requireBearerToken } from '@common/util/headers'
 import { injectLambdaContext, logger } from '@govuk-one-login/cri-logger'
@@ -19,8 +19,13 @@ import { verifiableCredentialSigner } from '@src/issue-credential/service/verifi
 import middy from '@middy/core'
 import httpHeaderNormalizer from '@middy/http-header-normalizer'
 
-const sessionRepository = createSessionRepository(
-  { tableName: requireEnv('SESSION_DB_TABLE_NAME') },
+const auditEventPublisher = createAuditEventPublisher({
+  componentId: requireEnv('AUDIT_COMPONENT_ID'),
+  queueUrl: requireEnv('AUDIT_QUEUE_URL')
+})
+
+const identityScoreRepository = createIdentityScoreRepository(
+  { tableName: requireEnv('IDENTITY_SCORE_DB_TABLE_NAME') },
   dynamoDBDocumentClient
 )
 
@@ -29,8 +34,8 @@ const personIdentityRepository = createPersonIdentityRepository(
   dynamoDBDocumentClient
 )
 
-const identityScoreRepository = createIdentityScoreRepository(
-  { tableName: requireEnv('IDENTITY_SCORE_DB_TABLE_NAME') },
+const sessionRepository = createSessionRepository(
+  { tableName: requireEnv('SESSION_DB_TABLE_NAME') },
   dynamoDBDocumentClient
 )
 
