@@ -11,6 +11,7 @@ export interface BaseHttpClient {
 
 interface BaseHttpClientConfig {
   endpointName: string
+  timeoutMs?: number
 }
 
 interface GetRequest {
@@ -38,7 +39,8 @@ export const createBaseHttpClient = (config: BaseHttpClientConfig): BaseHttpClie
           authorization: `Bearer ${request.accessToken}`,
           'content-type': 'application/json'
         },
-        method
+        method,
+        ...(config.timeoutMs && { signal: AbortSignal.timeout(config.timeoutMs) })
       },
       { endpointName: config.endpointName, endpointProfile: request.profile }
     )
@@ -64,7 +66,8 @@ export const createBaseHttpClient = (config: BaseHttpClientConfig): BaseHttpClie
           accept: 'application/json',
           authorization: `Bearer ${request.accessToken}`
         },
-        method
+        method,
+        ...(config.timeoutMs && { signal: AbortSignal.timeout(config.timeoutMs) })
       },
       { endpointName: config.endpointName, endpointProfile: request.profile }
     )

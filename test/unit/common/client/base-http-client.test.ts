@@ -1,4 +1,3 @@
-import type * as CriMetricsModule from '@govuk-one-login/cri-metrics'
 import type { Mock, MockInstance } from 'vitest'
 
 import { createBaseHttpClient } from '@common/client/base-http-client'
@@ -6,8 +5,8 @@ import { EndpointProfile } from '@common/model/endpoint-profile'
 import { logger } from '@govuk-one-login/cri-logger'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@govuk-one-login/cri-metrics', async (importOriginal) => ({
-  ...(await importOriginal<typeof CriMetricsModule>()),
+vi.mock(import('@govuk-one-login/cri-metrics'), async (importOriginal) => ({
+  ...(await importOriginal()),
   captureMetricWithDimensions: vi.fn()
 }))
 
@@ -113,6 +112,20 @@ describe('createBaseHttpClient', () => {
 
       await expect(httpClient.get(getRequest)).rejects.toBe(networkError)
     })
+
+    it('applies the configured timeout', async () => {
+      const timeoutSignal = vi.spyOn(AbortSignal, 'timeout')
+      const fetchMock = stubFetch(vi.fn().mockResolvedValue(buildJsonResponse(200, RESPONSE_BODY)))
+      const httpClient = createBaseHttpClient({ endpointName: ENDPOINT, timeoutMs: 54_321 })
+
+      await httpClient.get(getRequest)
+
+      expect(timeoutSignal).toHaveBeenCalledWith(54_321)
+      expect(fetchMock).toHaveBeenCalledWith(
+        ENDPOINT_URL,
+        expect.objectContaining({ signal: timeoutSignal.mock.results[0]?.value })
+      )
+    })
   })
 
   describe('postJson', () => {
@@ -167,6 +180,20 @@ describe('createBaseHttpClient', () => {
       const httpClient = createBaseHttpClient({ endpointName: ENDPOINT })
 
       await expect(httpClient.postJson(postJsonRequest)).rejects.toBe(networkError)
+    })
+
+    it('applies the configured timeout', async () => {
+      const timeoutSignal = vi.spyOn(AbortSignal, 'timeout')
+      const fetchMock = stubFetch(vi.fn().mockResolvedValue(buildJsonResponse(201, RESPONSE_BODY)))
+      const httpClient = createBaseHttpClient({ endpointName: ENDPOINT, timeoutMs: 12_345 })
+
+      await httpClient.postJson(postJsonRequest)
+
+      expect(timeoutSignal).toHaveBeenCalledWith(12_345)
+      expect(fetchMock).toHaveBeenCalledWith(
+        ENDPOINT_URL,
+        expect.objectContaining({ signal: timeoutSignal.mock.results[0]?.value })
+      )
     })
   })
 })

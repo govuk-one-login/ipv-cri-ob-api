@@ -21,6 +21,7 @@ export default defineConfig({
   },
   rules: {
     ...perfectionistWarnRules,
+    'import/first': 'error',
     'typescript/consistent-type-imports': ['error', { fixStyle: 'separate-type-imports' }],
     'typescript/no-explicit-any': 'error',
     'no-unused-vars': 'off', // superseded by typescript/no-unused-vars

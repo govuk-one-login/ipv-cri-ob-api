@@ -8,7 +8,7 @@ const TABLE_NAME = 'person-identity-table'
 
 const buildPersonIdentity = (overrides: Partial<PersonIdentityItem> = {}): PersonIdentityItem =>
   ({
-    birthDates: [{ value: '1867-01-01' }],
+    birthDates: [{ value: '1867-07-08' }],
     expiryDate: 690_768_000,
     names: [
       {
