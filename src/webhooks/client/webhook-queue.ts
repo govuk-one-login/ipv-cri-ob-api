@@ -10,13 +10,7 @@ export interface WebhookQueueConfig {
   queueUrl: string
 }
 
-export const createWebhookQueue = ({
-  client,
-  config
-}: {
-  client: SQSClient
-  config: WebhookQueueConfig
-}): WebhookQueue => {
+export const createWebhookQueue = (config: WebhookQueueConfig, client: SQSClient): WebhookQueue => {
   return {
     publish: async (event) => {
       await client.send(

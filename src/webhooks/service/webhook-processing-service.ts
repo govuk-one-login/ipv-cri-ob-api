@@ -1,10 +1,16 @@
 import type { AuditEventPublisher } from '@common/service/audit-event-publisher'
+import type { IdentityVerificationQueue } from '@src/identity-verification/client/identity-verification-queue'
 import type { ConsentEventsRepository } from '@src/webhooks/client/consent-events-repository'
 import type { SQSBatchItemFailure, SQSRecord } from 'aws-lambda'
 
 import { describeZodIssues } from '@common/util/zod'
 import { logger } from '@govuk-one-login/cri-logger'
+import {
+  isReadyForIdentityVerification,
+  toConsentMilestone
+} from '@src/webhooks/model/consent-milestone'
 import { toConsentEventEntity } from '@src/webhooks/model/database/consent-event-entity'
+import { toConsentMilestoneUpdate } from '@src/webhooks/model/database/consent-milestone-entity'
 import { ecospendWebhookSchema } from '@src/webhooks/model/ecospend/ecospend-webhook'
 
 export type WebhookProcessingService = (records: SQSRecord[]) => Promise<SQSBatchItemFailure[]>
@@ -12,6 +18,7 @@ export type WebhookProcessingService = (records: SQSRecord[]) => Promise<SQSBatc
 interface WebhookProcessingServiceCollaborators {
   auditEventPublisher: AuditEventPublisher
   consentEventsRepository: ConsentEventsRepository
+  identityVerificationQueue: IdentityVerificationQueue
 }
 
 export const createWebhookProcessingService = (
@@ -45,17 +52,33 @@ export const createWebhookProcessingService = (
     const stored = await collaborators.consentEventsRepository.putConsentEventIfNewer(
       toConsentEventEntity(consentEvent)
     )
-    if (!stored) {
+    if (stored) {
+      logger.info('Consent event stored', logAttributes)
+      await collaborators.auditEventPublisher.publishWebhookReceived({
+        consentId: consentEvent.consentId,
+        eventType: consentEvent.eventType,
+        eventValue: consentEvent.eventValue
+      })
+    } else {
       logger.info('Stale event ignored', logAttributes)
+    }
+
+    const milestone = toConsentMilestone(consentEvent)
+    if (milestone === undefined) {
       return
     }
 
-    logger.info('Consent event stored', logAttributes)
-    await collaborators.auditEventPublisher.publishWebhookReceived({
-      consentId: consentEvent.consentId,
-      eventType: consentEvent.eventType,
-      eventValue: consentEvent.eventValue
+    const milestones = await collaborators.consentEventsRepository.updateConsentMilestone(
+      toConsentMilestoneUpdate(consentEvent.consentId, milestone)
+    )
+    if (!isReadyForIdentityVerification(milestones)) {
+      return
+    }
+
+    await collaborators.identityVerificationQueue.publishIdentityVerificationRequest({
+      consentId: consentEvent.consentId
     })
+    logger.info('Consent queued for identity verification', logAttributes)
   }
 
   return async (records) => {

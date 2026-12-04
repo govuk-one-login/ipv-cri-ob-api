@@ -12,8 +12,19 @@ const { webhookProcessingService } = vi.hoisted(() => ({
   webhookProcessingService: vi.fn<WebhookProcessingService>()
 }))
 
+vi.mock('@aws-sdk/client-sqs', () => ({
+  SQSClient: vi.fn()
+}))
+
+vi.mock('@src/identity-verification/client/identity-verification-queue', () => ({
+  createIdentityVerificationQueue: () => ({ publish: vi.fn() })
+}))
+
 vi.mock('@src/webhooks/client/consent-events-repository', () => ({
-  createConsentEventsRepository: () => ({ putConsentEventIfNewer: vi.fn() })
+  createConsentEventsRepository: () => ({
+    putConsentEventIfNewer: vi.fn(),
+    updateConsentMilestone: vi.fn()
+  })
 }))
 
 vi.mock('@src/webhooks/service/webhook-processing-service', () => ({

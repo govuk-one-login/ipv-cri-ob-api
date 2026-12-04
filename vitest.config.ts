@@ -29,6 +29,7 @@ export default defineConfig({
             CONSENTS_DB_TABLE_NAME: 'test-consents-table',
             ENDPOINT_PROFILES: 'STUB',
             IDENTITY_SCORE_DB_TABLE_NAME: 'test-identity-score-table',
+            IDENTITY_VERIFICATION_QUEUE_URL: 'https://sqs.example.test/identity-verification.fifo',
             JWT_TTL_SECONDS: '7200',
             KMS_SIGNING_KEY_ID: 'test-kms-key-id',
             PARAMETER_PREFIX: 'test-prefix',

@@ -1,8 +1,10 @@
+import type { IdentityVerificationQueue } from '@src/identity-verification/client/identity-verification-queue'
 import type { ConsentEventsRepository } from '@src/webhooks/client/consent-events-repository'
 import type { SQSRecord } from 'aws-lambda'
 
 import { AuditEvents } from '@common/model/audit-events'
 import { ConsentEventType } from '@src/webhooks/model/consent-event'
+import { type ConsentMilestone, ConsentMilestones } from '@src/webhooks/model/consent-milestone'
 import { createWebhookProcessingService } from '@src/webhooks/service/webhook-processing-service'
 import { createFakeAuditEventPublisher } from '@test-fixtures/audit/audit-event-publisher'
 import {
@@ -35,11 +37,27 @@ const buildTestContext = () => {
     .mockResolvedValue(true)
   const audit = createFakeAuditEventPublisher()
 
+  const storedMilestones = new Set<ConsentMilestone>()
+  const updateConsentMilestone = vi
+    .fn<ConsentEventsRepository['updateConsentMilestone']>()
+    .mockImplementation(async ({ milestone }) => new Set(storedMilestones.add(milestone)))
+  const publishIdentityVerificationRequest = vi
+    .fn<IdentityVerificationQueue['publishIdentityVerificationRequest']>()
+    .mockResolvedValue()
+
   const webhookProcessingService = createWebhookProcessingService({
     auditEventPublisher: audit.publisher,
-    consentEventsRepository: { putConsentEventIfNewer }
+    consentEventsRepository: { putConsentEventIfNewer, updateConsentMilestone },
+    identityVerificationQueue: { publishIdentityVerificationRequest }
   })
-  return { audit, webhookProcessingService, putConsentEventIfNewer }
+  return {
+    audit,
+    webhookProcessingService,
+    updateConsentMilestone,
+    publishIdentityVerificationRequest,
+    putConsentEventIfNewer,
+    storedMilestones
+  }
 }
 
 beforeEach(() => {
@@ -120,6 +138,116 @@ describe('createWebhookProcessingService', () => {
         })
       )
     }
+  })
+
+  it('queues an AIS journey consent for identity verification once', async () => {
+    const { webhookProcessingService, publishIdentityVerificationRequest } = buildTestContext()
+
+    const result = await webhookProcessingService(
+      aisJourneyWebhookBodies.map((body, index) => buildRecord(`message-${index}`, body))
+    )
+
+    expect(result).toEqual([])
+    expect(publishIdentityVerificationRequest).toHaveBeenCalledExactlyOnceWith({
+      consentId: AIS_JOURNEY_CONSENT_ID
+    })
+  })
+
+  it('records the milestone for the consent', async () => {
+    const { webhookProcessingService, updateConsentMilestone } = buildTestContext()
+
+    await webhookProcessingService([buildRecord('message-1', buildWebhookBody())])
+
+    expect(updateConsentMilestone).toHaveBeenCalledWith({
+      consentId: CONSENT_ID,
+      milestone: ConsentMilestones.CONSENT_AUTHORISED,
+      ttl: NOW_SECONDS + 3 * 24 * 60 * 60
+    })
+  })
+
+  it('does not queue a consent that has only been authorised', async () => {
+    const { webhookProcessingService, publishIdentityVerificationRequest } = buildTestContext()
+
+    await webhookProcessingService([buildRecord('message-1', buildWebhookBody())])
+
+    expect(publishIdentityVerificationRequest).not.toHaveBeenCalled()
+  })
+
+  it('does not queue a consent that only has an account', async () => {
+    const { webhookProcessingService, publishIdentityVerificationRequest } = buildTestContext()
+
+    await webhookProcessingService([
+      buildRecord(
+        'message-1',
+        buildWebhookBody({
+          event_value: 'Created',
+          record_id: 'account-123',
+          record_type: 'Account'
+        })
+      )
+    ])
+
+    expect(publishIdentityVerificationRequest).not.toHaveBeenCalled()
+  })
+
+  it('queues the consent when the final milestone arrives', async () => {
+    const { webhookProcessingService, publishIdentityVerificationRequest, storedMilestones } =
+      buildTestContext()
+    storedMilestones.add(ConsentMilestones.ACCOUNT_CREATED)
+
+    await webhookProcessingService([buildRecord('message-1', buildWebhookBody())])
+
+    expect(publishIdentityVerificationRequest).toHaveBeenCalledExactlyOnceWith({
+      consentId: CONSENT_ID
+    })
+  })
+
+  it('queues the consent on a retry whose event was already stored', async () => {
+    const {
+      webhookProcessingService,
+      publishIdentityVerificationRequest,
+      putConsentEventIfNewer,
+      storedMilestones
+    } = buildTestContext()
+    putConsentEventIfNewer.mockResolvedValue(false)
+    storedMilestones.add(ConsentMilestones.ACCOUNT_CREATED)
+    storedMilestones.add(ConsentMilestones.CONSENT_AUTHORISED)
+
+    await webhookProcessingService([buildRecord('message-1', buildWebhookBody())])
+
+    expect(publishIdentityVerificationRequest).toHaveBeenCalledExactlyOnceWith({
+      consentId: CONSENT_ID
+    })
+  })
+
+  it('does not record a milestone for other consent events', async () => {
+    const { webhookProcessingService, updateConsentMilestone } = buildTestContext()
+
+    await webhookProcessingService([
+      buildRecord('message-1', buildWebhookBody({ event_value: 'Revoked' }))
+    ])
+
+    expect(updateConsentMilestone).not.toHaveBeenCalled()
+  })
+
+  it('fails a webhook whose milestone cannot be recorded', async () => {
+    const { webhookProcessingService, updateConsentMilestone } = buildTestContext()
+    updateConsentMilestone.mockRejectedValue(new Error('DynamoDB unavailable'))
+
+    const result = await webhookProcessingService([buildRecord('message-1', buildWebhookBody())])
+
+    expect(result).toEqual([{ itemIdentifier: 'message-1' }])
+  })
+
+  it('fails a webhook whose consent cannot be queued', async () => {
+    const { webhookProcessingService, publishIdentityVerificationRequest, storedMilestones } =
+      buildTestContext()
+    storedMilestones.add(ConsentMilestones.ACCOUNT_CREATED)
+    publishIdentityVerificationRequest.mockRejectedValue(new Error('SQS unavailable'))
+
+    const result = await webhookProcessingService([buildRecord('message-1', buildWebhookBody())])
+
+    expect(result).toEqual([{ itemIdentifier: 'message-1' }])
   })
 
   it('publishes a webhook received audit event when a consent event is stored', async () => {

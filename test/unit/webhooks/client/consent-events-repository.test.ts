@@ -4,6 +4,7 @@ import type { ConsentEventEntity } from '@src/webhooks/model/database/consent-ev
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb'
 import { createConsentEventsRepository } from '@src/webhooks/client/consent-events-repository'
 import { ConsentEventType } from '@src/webhooks/model/consent-event'
+import { ConsentMilestones } from '@src/webhooks/model/consent-milestone'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const TABLE_NAME = 'consent-events-table'
@@ -32,6 +33,76 @@ beforeEach(() => {
 })
 
 describe('consent-events-repository', () => {
+  describe('updateConsentMilestone', () => {
+    it('adds the milestone to the consent and keeps the first ttl', async () => {
+      mockSendCommand.mockResolvedValueOnce({
+        Attributes: {
+          consentId: 'consent-123',
+          milestones: new Set([ConsentMilestones.CONSENT_AUTHORISED]),
+          recordKey: 'Milestones',
+          ttl: 1_800_000_000
+        }
+      })
+
+      await repository.updateConsentMilestone({
+        consentId: 'consent-123',
+        milestone: ConsentMilestones.CONSENT_AUTHORISED,
+        ttl: 1_800_000_000
+      })
+
+      expect(mockSendCommand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          input: {
+            ExpressionAttributeNames: { '#ttl': 'ttl' },
+            ExpressionAttributeValues: {
+              ':milestone': new Set([ConsentMilestones.CONSENT_AUTHORISED]),
+              ':ttl': 1_800_000_000
+            },
+            Key: { consentId: 'consent-123', recordKey: 'Milestones' },
+            ReturnValues: 'ALL_NEW',
+            TableName: TABLE_NAME,
+            UpdateExpression: 'ADD milestones :milestone SET #ttl = if_not_exists(#ttl, :ttl)'
+          }
+        })
+      )
+    })
+
+    it('returns every milestone reached by the consent', async () => {
+      const milestones = new Set([
+        ConsentMilestones.ACCOUNT_CREATED,
+        ConsentMilestones.CONSENT_AUTHORISED
+      ])
+      mockSendCommand.mockResolvedValueOnce({
+        Attributes: {
+          consentId: 'consent-123',
+          milestones,
+          recordKey: 'Milestones',
+          ttl: 1_800_000_000
+        }
+      })
+
+      await expect(
+        repository.updateConsentMilestone({
+          consentId: 'consent-123',
+          milestone: ConsentMilestones.CONSENT_AUTHORISED,
+          ttl: 1_800_000_000
+        })
+      ).resolves.toEqual(milestones)
+    })
+
+    it('propagates update failures', async () => {
+      mockSendCommand.mockRejectedValueOnce(new Error('DynamoDB unavailable'))
+
+      await expect(
+        repository.updateConsentMilestone({
+          consentId: 'consent-123',
+          milestone: ConsentMilestones.CONSENT_AUTHORISED,
+          ttl: 1_800_000_000
+        })
+      ).rejects.toThrow('DynamoDB unavailable')
+    })
+  })
+
   describe('putConsentEventIfNewer', () => {
     it('writes the entity only if no newer event is stored', async () => {
       const entity = buildConsentEventEntity()

@@ -1,7 +1,7 @@
 import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda'
 
-import { SQSClient } from '@aws-sdk/client-sqs'
 import { dynamoDBDocumentClient } from '@common/client/dynamodb-client'
+import { sqsClient } from '@common/client/sqs-client'
 import { ssmConfigProvider } from '@common/client/ssm-config-provider'
 import { latencyRecorder, resultRecorder } from '@common/handler/middleware/recorders'
 import { errorResponder } from '@common/handler/middleware/responders'
@@ -18,12 +18,7 @@ import httpHeaderNormalizer from '@middy/http-header-normalizer'
 
 const webhookIngestConfigPathPrefix = `/${requireEnv('PARAMETER_PREFIX')}/webhook-ingest/signing-secrets`
 
-const sqsClient = new SQSClient({})
-
-const webhookQueue = createWebhookQueue({
-  client: sqsClient,
-  config: { queueUrl: requireEnv('WEBHOOK_QUEUE_URL') }
-})
+const webhookQueue = createWebhookQueue({ queueUrl: requireEnv('WEBHOOK_QUEUE_URL') }, sqsClient)
 
 const webhookDeduplicationRepository = createWebhookDeduplicationRepository(
   { tableName: requireEnv('WEBHOOK_DEDUPLICATION_DB_TABLE_NAME') },
