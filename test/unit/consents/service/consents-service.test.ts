@@ -55,7 +55,9 @@ const buildTestContext = () => {
   const getExternalConfig = vi
     .fn<SSMConfigProvider['get']>()
     .mockResolvedValue({ 'endpoint-url': ENDPOINT_URL })
-  const getConsent = vi.fn<ConsentsRepository['getConsent']>().mockResolvedValue(undefined)
+  const getConsent = vi
+    .fn<ConsentsRepository['getConsentBySessionId']>()
+    .mockResolvedValue(undefined)
   const putConsent = vi.fn<ConsentsRepository['putConsent']>().mockResolvedValue(undefined)
   const retrieveToken = vi
     .fn<TokenRetrievalService<EndpointProfile>['retrieveToken']>()
@@ -65,7 +67,11 @@ const buildTestContext = () => {
     { consentsConfigPathPrefix: CONSENTS_CONFIG_PATH_PREFIX },
     {
       consentsProvider: { createConsent },
-      consentsRepository: { getConsent, putConsent },
+      consentsRepository: {
+        getConsentBySessionId: getConsent,
+        getConsentByConsentId: vi.fn(),
+        putConsent
+      },
       externalConfigProvider: { get: getExternalConfig },
       sessionRepository: { findByAccessToken: vi.fn(), findBySessionId },
       tokenRetrievalService: { retrieveToken }

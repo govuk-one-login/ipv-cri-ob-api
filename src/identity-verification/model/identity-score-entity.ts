@@ -1,0 +1,25 @@
+import type { IdentityVerificationProviderResult } from '@src/identity-verification/model/identity-verification-provider'
+
+import { nowSeconds } from '@common/util/time'
+
+const IDENTITY_SCORE_TTL_SECONDS = 2 * 60 * 60
+
+export interface IdentityScoreEntity {
+  identityVerificationStatus: string
+  personalDetailsScore: number
+  sessionId: string
+  ttl: number
+}
+
+export const toIdentityScoreEntity = (
+  identityVerificationProviderResult: IdentityVerificationProviderResult,
+  sessionId: string
+) => {
+  const now = nowSeconds()
+  return {
+    identityVerificationStatus: identityVerificationProviderResult.identityVerificationStatus,
+    personalDetailsScore: identityVerificationProviderResult.personalDetailsScore,
+    sessionId,
+    ttl: now + IDENTITY_SCORE_TTL_SECONDS
+  }
+}

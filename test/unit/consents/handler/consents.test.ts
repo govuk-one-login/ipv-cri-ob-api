@@ -24,7 +24,11 @@ vi.mock('@govuk-one-login/cri-token-rotator/dynamodb', () => ({
 }))
 
 vi.mock('@src/consents/client/consents-repository', () => ({
-  createConsentsRepository: () => ({ getConsent: vi.fn(), putConsent: vi.fn() })
+  createConsentsRepository: () => ({
+    getConsent: vi.fn(),
+    getConsentByConsentId: vi.fn(),
+    putConsent: vi.fn()
+  })
 }))
 
 vi.mock('@src/consents/service/consents-service', () => ({
