@@ -2,12 +2,18 @@ import type { AuditableSessionItem } from '@common/model/session'
 import type { SessionItem } from '@govuk-one-login/cri-types'
 
 import { AuditEvents } from '@common/model/audit-events'
-import { requireEnv } from '@common/util/env'
-import { buildAndSendAuditEvent } from '@govuk-one-login/cri-audit'
+import {
+  buildAndSendAuditEvent,
+  buildBaseAuditEvent,
+  sendAuditEvent
+} from '@govuk-one-login/cri-audit'
+
+const THIRD_PARTY_SERVICE = 'Ecospend/AIS'
 
 export interface AuditEventPublisher {
   publishJourneyEnd: (event: JourneyEndEvent) => Promise<void>
   publishVCIssued: (event: CredentialIssuedEvent) => Promise<void>
+  publishWebhookReceived: (event: WebhookReceivedEvent) => Promise<void>
 }
 
 export interface AuditEventPublisherConfig {
@@ -21,6 +27,12 @@ export interface CredentialIssuedEvent {
 
 export interface JourneyEndEvent {
   session: AuditableSessionItem
+}
+
+export interface WebhookReceivedEvent {
+  consentId: string
+  eventType: string
+  eventValue: string
 }
 
 export const createAuditEventPublisher = (
@@ -39,10 +51,15 @@ export const createAuditEventPublisher = (
       AuditEvents.VC_ISSUED,
       config.componentId,
       event.session as SessionItem
-    )
-})
-
-export const auditEventPublisher: AuditEventPublisher = createAuditEventPublisher({
-  componentId: requireEnv('AUDIT_COMPONENT_ID'),
-  queueUrl: requireEnv('AUDIT_QUEUE_URL')
+    ),
+  publishWebhookReceived: (event: WebhookReceivedEvent) =>
+    sendAuditEvent(config.queueUrl, {
+      ...buildBaseAuditEvent(AuditEvents.WEBHOOK_RECEIVED, config.componentId),
+      extensions: {
+        thirdPartyService: THIRD_PARTY_SERVICE,
+        consentId: event.consentId,
+        recordType: event.eventType,
+        eventValue: event.eventValue
+      }
+    })
 })

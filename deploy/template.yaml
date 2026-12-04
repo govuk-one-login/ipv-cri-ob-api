@@ -1219,6 +1219,9 @@ Resources:
         LogGroup: !Ref WebhookProcessorFunctionLogGroup
       Environment:
         Variables:
+          AUDIT_COMPONENT_ID: !FindInMap [ EnvironmentConfiguration, !Ref Environment, vcDomain ]
+          AUDIT_EVENT_NAME_PREFIX: !Ref AuditEventNamePrefix
+          AUDIT_QUEUE_URL: !ImportValue txma-infrastructure-AuditEventQueueUrl
           POWERTOOLS_SERVICE_NAME: !Sub "${CriIdentifier}-webhook-processor"
           CONSENT_EVENTS_DB_TABLE_NAME: !Ref ConsentEventsTable
       CodeSigningConfigArn: !If
@@ -1241,11 +1244,19 @@ Resources:
       Policies:
         - AWSLambdaBasicExecutionRole
         - AWSXrayWriteOnlyAccess
+        - SQSSendMessagePolicy:
+            QueueName: !ImportValue txma-infrastructure-AuditEventQueueName
         - Statement:
             - Effect: Allow
               Action:
                 - dynamodb:PutItem
               Resource: !GetAtt ConsentEventsTable.Arn
+        - Statement:
+            Effect: Allow
+            Action:
+              - kms:Decrypt
+              - kms:GenerateDataKey
+            Resource: !ImportValue txma-infrastructure-AuditEventQueueEncryptionKeyArn
       ProvisionedConcurrencyConfig:
         !If
         - AddProvisionedConcurrency

@@ -2,6 +2,7 @@ import type { SQSBatchResponse, SQSEvent } from 'aws-lambda'
 
 import { dynamoDBDocumentClient } from '@common/client/dynamodb-client'
 import { latencyRecorder, resultRecorder } from '@common/handler/middleware/recorders'
+import { createAuditEventPublisher } from '@common/service/audit-event-publisher'
 import { requireEnv } from '@common/util/env'
 import { injectLambdaContext, logger } from '@govuk-one-login/cri-logger'
 import { logMetrics, metrics } from '@govuk-one-login/cri-metrics'
@@ -10,12 +11,20 @@ import { createWebhookProcessingService } from '@src/webhooks/service/webhook-pr
 
 import middy from '@middy/core'
 
+const auditEventPublisher = createAuditEventPublisher({
+  componentId: requireEnv('AUDIT_COMPONENT_ID'),
+  queueUrl: requireEnv('AUDIT_QUEUE_URL')
+})
+
 const consentEventsRepository = createConsentEventsRepository(
   { tableName: requireEnv('CONSENT_EVENTS_DB_TABLE_NAME') },
   dynamoDBDocumentClient
 )
 
-const webhookProcessingService = createWebhookProcessingService({ consentEventsRepository })
+const webhookProcessingService = createWebhookProcessingService({
+  auditEventPublisher,
+  consentEventsRepository
+})
 
 const lambdaHandler = async (event: SQSEvent): Promise<SQSBatchResponse> => {
   logger.info('Lambda invoked')
