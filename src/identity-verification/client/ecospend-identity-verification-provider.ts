@@ -1,0 +1,32 @@
+import type { BaseHttpClient } from '@common/client/base-http-client'
+import type { IdentityVerificationProvider } from '@src/identity-verification/model/identity-verification-provider'
+
+import { describeZodIssues } from '@common/util/zod'
+import { toEcospendIdentityVerificationRequest } from '@src/identity-verification/model/ecospend/ecospend-identity-verification-request'
+import { ecospendIdentityVerificationResponseSchema } from '@src/identity-verification/model/ecospend/ecospend-identity-verification-response'
+
+interface EcospendIdentityVerificationProviderCollaborators {
+  httpClient: BaseHttpClient
+}
+
+export const createEcospendIdentityVerificationProvider = (
+  collaborators: EcospendIdentityVerificationProviderCollaborators
+): IdentityVerificationProvider => ({
+  verify: async (params) => {
+    const responseBody = await collaborators.httpClient.postJson({
+      accessToken: params.accessToken,
+      body: toEcospendIdentityVerificationRequest(params),
+      profile: params.profile,
+      url: params.endpointUrl
+    })
+
+    const parsedResponse = ecospendIdentityVerificationResponseSchema.safeParse(responseBody)
+    if (!parsedResponse.success) {
+      throw new Error(
+        `Unexpected ecospend identity verification response body: ${describeZodIssues(parsedResponse.error)} [endpoint profile: ${params.profile}]`
+      )
+    }
+
+    return parsedResponse.data
+  }
+})

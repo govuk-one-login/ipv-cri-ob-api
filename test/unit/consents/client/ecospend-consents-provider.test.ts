@@ -46,13 +46,14 @@ describe('createEcospendConsentsProvider', () => {
       accessToken: ACCESS_TOKEN,
       body: {
         bank_id: 'iron-bank',
+        creation_reason: 'Algorithm',
         permissions: [
           'Account',
           'Balance',
           'Transactions',
+          'Parties',
           'DirectDebits',
-          'StandingOrders',
-          'ScheduledPayments'
+          'StandingOrders'
         ],
         redirect_url: 'https://return.test/callback'
       },

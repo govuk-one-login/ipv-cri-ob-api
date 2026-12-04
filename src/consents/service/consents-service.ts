@@ -47,7 +47,9 @@ export const createConsentsService = (
     if (!parsedRequest.success) throw new BadRequestError(describeZodIssues(parsedRequest.error))
     const consentsRequest: ConsentsRequest = parsedRequest.data
 
-    const existingConsent = await collaborators.consentsRepository.getConsent(session.sessionId)
+    const existingConsent = await collaborators.consentsRepository.getConsentBySessionId(
+      session.sessionId
+    )
 
     if (
       existingConsent &&

@@ -336,6 +336,18 @@ describe('template.yaml WebhookProcessorFunction', () => {
   })
 })
 
+describe('template.yaml ConsentsTable', () => {
+  it('has a consent id index projecting every attribute', () => {
+    const props = resources['ConsentsTable']?.['Properties'] as Record<string, unknown>
+    const indexes = props['GlobalSecondaryIndexes'] as Record<string, unknown>[]
+    expect(indexes).toContainEqual({
+      IndexName: 'consent-id-index',
+      KeySchema: [{ AttributeName: 'consentId', KeyType: 'HASH' }],
+      Projection: { ProjectionType: 'ALL' }
+    })
+  })
+})
+
 describe('template.yaml IdentityVerificationQueue', () => {
   it('is a FIFO queue', () => {
     const props = resources['IdentityVerificationQueue']?.['Properties'] as Record<string, unknown>
