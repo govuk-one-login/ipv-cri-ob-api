@@ -70,6 +70,7 @@ export const createIdentityVerificationService = (
     const existingIdentityScore =
       await collaborators.identityScoreRepository.getIdentityScoreBySessionId(session.sessionId)
     if (existingIdentityScore?.consentId === consentEntity.consentId) {
+      // a user retrying the CRI will generate a new consent id for each attempt, this check catches any dupes in the queue
       logger.info('Consent already has an identity score, skipping identity verification')
       return
     }

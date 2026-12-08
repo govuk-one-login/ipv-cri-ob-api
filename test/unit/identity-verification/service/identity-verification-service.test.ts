@@ -209,7 +209,11 @@ describe('createIdentityVerificationService', () => {
 
     expect(result).toEqual([])
     expect(putIdentityScore).toHaveBeenCalledWith(
-      expect.objectContaining({ consentId: CONSENT_ID, identityVerificationStatus: 'Match' })
+      expect.objectContaining({
+        consentId: CONSENT_ID,
+        sessionId: SESSION_ID,
+        identityVerificationStatus: 'Match'
+      })
     )
   })
 
