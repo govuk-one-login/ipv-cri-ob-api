@@ -192,6 +192,43 @@ paths:
         contentHandling: "CONVERT_TO_TEXT"
         type: "aws_proxy"
 
+  /webhooks:
+    post:
+      summary: "POST request with a signed webhook payload, used by the front's banking stub in environments without Ecospend"
+      parameters:
+        - name: x-signature
+          in: header
+          required: true
+          description: "HMAC-SHA256 signature of the webhook body, hex encoded"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookRequest"
+      responses:
+        "200":
+          description: "200 Webhook accepted"
+        "400":
+          description: "400 Invalid webhook payload or missing x-signature header"
+        "401":
+          description: "401 Invalid signature"
+        "500":
+          description: "500 Internal server error"
+      x-amazon-apigateway-request-validator: "Validate both"
+      x-amazon-apigateway-integration:
+        httpMethod: "POST"
+        uri:
+          Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WebhookIngestFunction.Arn}:live/invocations
+        responses:
+          default:
+            statusCode: "200"
+        passthroughBehavior: "when_no_match"
+        contentHandling: "CONVERT_TO_TEXT"
+        type: "aws_proxy"
+
 components:
   parameters:
     SessionHeader:
@@ -335,6 +372,14 @@ components:
               type: "boolean"
               enum:
                 - true
+    WebhookRequest:
+      type: object
+      required:
+        - event_id
+      properties:
+        event_id:
+          type: string
+          format: uuid
 
 x-amazon-apigateway-request-validators:
   Validate both:
