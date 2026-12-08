@@ -1,5 +1,3 @@
-import type { IdentityVerificationProviderResult } from '@src/identity-verification/model/identity-verification-provider'
-
 import { z } from 'zod'
 
 export const EcospendIdentityVerificationStatus = {
@@ -32,7 +30,10 @@ export const ecospendIdentityVerificationResponseSchema = z
     consent_id: z.string().min(1),
     id: z.string().min(1)
   })
-  .transform((response): IdentityVerificationProviderResult => ({
+  .transform((response) => ({
     personalDetailsScore: response.personal_details_score,
-    identityVerificationStatus: response.status
+    addressScore: response.address_score,
+    status: response.status,
+    consentId: response.consent_id,
+    id: response.id
   }))

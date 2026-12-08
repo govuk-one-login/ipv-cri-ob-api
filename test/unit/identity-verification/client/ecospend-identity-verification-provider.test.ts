@@ -15,7 +15,7 @@ const identityVerificationParams: IdentityVerificationParams = {
   consentId: 'consent-123',
   endpointUrl: 'https://ecospend.test/api/v3.0/consents/{consentId}/identity-verification',
   personDetails: { dateOfBirth: '1867-07-08', firstName: 'Scrooge', surname: 'McDuck' },
-  profile: EndpointProfile.STUB
+  profile: EndpointProfile.UAT
 }
 
 const verifiedIdentity: IdentityVerificationProviderResult = {
@@ -52,7 +52,7 @@ describe('createEcospendIdentityVerificationProvider', () => {
         first_name: 'Scrooge',
         surname: 'McDuck'
       },
-      profile: EndpointProfile.STUB,
+      profile: EndpointProfile.UAT,
       url: 'https://ecospend.test/api/v3.0/consents/consent-123/identity-verification'
     })
   })
@@ -71,7 +71,7 @@ describe('createEcospendIdentityVerificationProvider', () => {
     postJson.mockResolvedValue(withoutScore)
 
     await expect(identityVerificationProvider.verify(identityVerificationParams)).rejects.toThrow(
-      'Unexpected ecospend identity verification response body: personal_details_score: Invalid input: expected number, received undefined [endpoint profile: STUB]'
+      'Unexpected ecospend identity verification response body: personal_details_score: Invalid input: expected number, received undefined [endpoint profile: UAT]'
     )
   })
 
@@ -81,6 +81,15 @@ describe('createEcospendIdentityVerificationProvider', () => {
 
     await expect(identityVerificationProvider.verify(identityVerificationParams)).rejects.toThrow(
       'Unexpected ecospend identity verification response body: status'
+    )
+  })
+
+  it('rejects a retriable failure status', async () => {
+    const { identityVerificationProvider, postJson } = createTestContext()
+    postJson.mockResolvedValue({ ...ecospendResponse, status: 'Failed' })
+
+    await expect(identityVerificationProvider.verify(identityVerificationParams)).rejects.toThrow(
+      'Ecospend identity verification failed, returning to queue [endpoint profile: UAT]'
     )
   })
 

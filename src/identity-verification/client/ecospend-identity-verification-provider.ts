@@ -6,7 +6,10 @@ import {
   toEcospendIdentityVerificationRequest,
   toEcospendIdentityVerificationUrl
 } from '@src/identity-verification/model/ecospend/ecospend-identity-verification-request'
-import { ecospendIdentityVerificationResponseSchema } from '@src/identity-verification/model/ecospend/ecospend-identity-verification-response'
+import {
+  ecospendIdentityVerificationResponseSchema,
+  EcospendIdentityVerificationStatus
+} from '@src/identity-verification/model/ecospend/ecospend-identity-verification-response'
 
 interface EcospendIdentityVerificationProviderCollaborators {
   httpClient: BaseHttpClient
@@ -30,6 +33,16 @@ export const createEcospendIdentityVerificationProvider = (
       )
     }
 
-    return parsedResponse.data
+    // retriable failure states are rejected and placed back onto the queue
+    if (parsedResponse.data.status === EcospendIdentityVerificationStatus.FAILED) {
+      throw new Error(
+        `Ecospend identity verification failed, returning to queue [endpoint profile: ${params.profile}]`
+      )
+    }
+
+    return {
+      identityVerificationStatus: parsedResponse.data.status,
+      personalDetailsScore: parsedResponse.data.personalDetailsScore
+    }
   }
 })
