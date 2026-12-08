@@ -336,6 +336,18 @@ describe('template.yaml WebhookProcessorFunction', () => {
   })
 })
 
+describe('template.yaml ConsentsTable', () => {
+  it('has a consent id index projecting every attribute', () => {
+    const props = resources['ConsentsTable']?.['Properties'] as Record<string, unknown>
+    const indexes = props['GlobalSecondaryIndexes'] as Record<string, unknown>[]
+    expect(indexes).toContainEqual({
+      IndexName: 'consent-id-index',
+      KeySchema: [{ AttributeName: 'consentId', KeyType: 'HASH' }],
+      Projection: { ProjectionType: 'ALL' }
+    })
+  })
+})
+
 describe('template.yaml IdentityVerificationQueue', () => {
   it('is a FIFO queue', () => {
     const props = resources['IdentityVerificationQueue']?.['Properties'] as Record<string, unknown>
@@ -349,6 +361,35 @@ describe('template.yaml IdentityVerificationQueue', () => {
     >
     expect(props['FifoQueue']).toBe(true)
   })
+})
+
+describe('template.yaml SQS event sources', () => {
+  const globalTimeout = (template['Globals'] as Record<string, Record<string, unknown>>)[
+    'Function'
+  ]?.['Timeout'] as number
+
+  const sqsEventSources = Object.entries(resources).flatMap(([functionName, resource]) => {
+    const props = resource['Properties'] as Record<string, unknown> | undefined
+    const events = (props?.['Events'] ?? {}) as Record<string, Record<string, unknown>>
+    return Object.values(events)
+      .filter((event) => event['Type'] === 'SQS')
+      .map((event) => ({
+        functionName,
+        functionTimeout: (props?.['Timeout'] as number | undefined) ?? globalTimeout,
+        queueName: ((event['Properties'] as Record<string, unknown>)['Queue'] as string).replace(
+          /\.Arn$/,
+          ''
+        )
+      }))
+  })
+
+  it.each(sqsEventSources)(
+    '$queueName visibility timeout is longer than the $functionName timeout',
+    ({ functionTimeout, queueName }) => {
+      const queueProps = resources[queueName]?.['Properties'] as Record<string, unknown>
+      expect(queueProps['VisibilityTimeout']).toBeGreaterThan(functionTimeout)
+    }
+  )
 })
 
 describe('template.yaml PublicAPI /webhooks method settings', () => {

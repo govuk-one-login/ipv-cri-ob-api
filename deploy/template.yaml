@@ -449,9 +449,18 @@ Resources:
       AttributeDefinitions:
         - AttributeName: sessionId
           AttributeType: S
+        - AttributeName: consentId
+          AttributeType: S
       KeySchema:
         - AttributeName: sessionId
           KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: consent-id-index
+          KeySchema:
+            - AttributeName: consentId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
       TimeToLiveSpecification:
         AttributeName: ttl
         Enabled: true
@@ -1075,7 +1084,160 @@ Resources:
             - Arn
         maxReceiveCount: 5
       SqsManagedSseEnabled: true
-      VisibilityTimeout: 60
+      VisibilityTimeout: 30
+
+  IdentityScoreTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-identity-score"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: sessionId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: sessionId
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: !If [ IsProduction, true, false ]
+
+  IdentityVerifierFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-identity-verifier"
+      VpcConfig:
+        SecurityGroupIds:
+          - Fn::ImportValue:
+              !Sub "${VpcStackName}-AWSServicesEndpointSecurityGroupId"
+        SubnetIds:
+          - Fn::ImportValue:
+              !Sub "${VpcStackName}-ProtectedSubnetIdA"
+          - Fn::ImportValue:
+              !Sub "${VpcStackName}-ProtectedSubnetIdB"
+          - Fn::ImportValue:
+              !Sub "${VpcStackName}-ProtectedSubnetIdC"
+      Handler: identity-verifier.handler
+      CodeUri: ../
+      Timeout: 25
+      LoggingConfig:
+        LogGroup: !Ref IdentityVerifierFunctionLogGroup
+      Environment:
+        Variables:
+          POWERTOOLS_SERVICE_NAME: !Sub "${CriIdentifier}-identity-verifier"
+          CONSENTS_DB_TABLE_NAME: !Ref ConsentsTable
+          IDENTITY_SCORE_DB_TABLE_NAME: !Ref IdentityScoreTable
+          PERSON_IDENTITY_DB_TABLE_NAME: !GetAtt OAuth.Outputs.DbPersonIdentityTableName
+          SESSION_DB_TABLE_NAME: !GetAtt OAuth.Outputs.DbSessionTableName
+          TOKEN_ROTATOR_DB_TABLE_NAME: !Ref TokenRotatorTable
+      CodeSigningConfigArn: !If
+        - UseCodeSigning
+        - !Ref CodeSigningConfigArn
+        - !Ref AWS::NoValue
+      AutoPublishAlias: live
+      AutoPublishAliasAllProperties: true
+      Events:
+        IdentityVerifications:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt IdentityVerificationQueue.Arn
+            BatchSize: 1 # one record per invoke keeps the shared logger session keys accurate
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+            ScalingConfig:
+              MaximumConcurrency: 10
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - AWSXrayWriteOnlyAccess
+        - DynamoDBReadPolicy:
+            TableName: !GetAtt OAuth.Outputs.DbSessionTableName
+        - DynamoDBReadPolicy:
+            TableName: !GetAtt OAuth.Outputs.DbPersonIdentityTableName
+        - KMSDecryptPolicy:
+            KeyId: !GetAtt OAuth.Outputs.DbCustomerManagedKeyID
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+              Resource: !Sub "${ConsentsTable.Arn}/index/consent-id-index"
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+              Resource: !GetAtt IdentityScoreTable.Arn
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+              Resource: !GetAtt TokenRotatorTable.Arn
+        - SSMParameterReadPolicy:
+            ParameterName: !If
+              - UseParameterPrefix
+              - !Sub "${ParameterPrefix}/identity-verification/*"
+              - !Sub "${AWS::StackName}/identity-verification/*"
+      ProvisionedConcurrencyConfig:
+        !If
+        - AddProvisionedConcurrency
+        - ProvisionedConcurrentExecutions: !FindInMap [ EnvironmentConfiguration, !Ref Environment, provisionedConcurrentExecutions ]
+        - !Ref AWS::NoValue
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: false
+        Sourcemap: true
+        Target: node24
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        EntryPoints:
+          - src/identity-verification/handler/identity-verifier.ts
+        External:
+          - "@aws-sdk/*"
+        Banner:
+          - js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);
+
+  IdentityVerifierFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-identity-verifier"
+      RetentionInDays: !FindInMap [ EnvironmentConfiguration, !Ref Environment, logGroupRetentionInDays ]
+
+  StubIdentityVerificationEndpointParameter:
+    Condition: IsDeployedFromPipeline
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${AWS::StackName}/identity-verification/STUB/endpoint-url"
+      Description: Identity verification endpoint for STUB
+      Type: String
+      Value: !Sub
+        - ${BaseUrl}/api/v3.0/consents/{consentId}/identity-verification
+        - BaseUrl: !FindInMap [ ProfileEndpoints, !Ref Environment, StubEndpointUrl ]
+
+  UatIdentityVerificationEndpointParameter:
+    Condition: IsDeployedFromPipeline
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${AWS::StackName}/identity-verification/UAT/endpoint-url"
+      Description: Identity verification endpoint for UAT
+      Type: String
+      Value: !Sub
+        - ${BaseUrl}/api/v3.0/consents/{consentId}/identity-verification
+        - BaseUrl: !FindInMap [ ProfileEndpoints, !Ref Environment, UatEndpointUrl ]
+
+  LiveIdentityVerificationEndpointParameter:
+    Condition: IsDeployedFromPipeline
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${AWS::StackName}/identity-verification/LIVE/endpoint-url"
+      Description: Identity verification endpoint for LIVE
+      Type: String
+      Value: !Sub
+        - ${BaseUrl}/api/v3.0/consents/{consentId}/identity-verification
+        - BaseUrl: !FindInMap [ ProfileEndpoints, !Ref Environment, LiveEndpointUrl ]
 
   ####################################################################
   #                                                                  #

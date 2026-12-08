@@ -25,7 +25,7 @@ beforeEach(() => {
 })
 
 describe('identity-verification-queue', () => {
-  describe('publish', () => {
+  describe('publishIdentityVerificationRequest', () => {
     it('sends the request grouped and deduplicated by consent', async () => {
       await queue.publishIdentityVerificationRequest({ consentId: CONSENT_ID })
 

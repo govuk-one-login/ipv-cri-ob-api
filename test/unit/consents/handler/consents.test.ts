@@ -15,19 +15,23 @@ const { consentsService } = vi.hoisted(() => ({
   consentsService: vi.fn<ConsentsService>()
 }))
 
-vi.mock('@common/client/session-repository', () => ({
+vi.mock(import('@common/client/session-repository'), () => ({
   createSessionRepository: () => ({ findByAccessToken: vi.fn(), findBySessionId: vi.fn() })
 }))
 
-vi.mock('@govuk-one-login/cri-token-rotator/dynamodb', () => ({
+vi.mock(import('@govuk-one-login/cri-token-rotator/dynamodb'), () => ({
   createDynamoTokenRepository: () => ({ getToken: vi.fn(), putToken: vi.fn() })
 }))
 
-vi.mock('@src/consents/client/consents-repository', () => ({
-  createConsentsRepository: () => ({ getConsent: vi.fn(), putConsent: vi.fn() })
+vi.mock(import('@src/consents/client/consents-repository'), () => ({
+  createConsentsRepository: () => ({
+    getConsentByConsentId: vi.fn(),
+    getConsentBySessionId: vi.fn(),
+    putConsent: vi.fn()
+  })
 }))
 
-vi.mock('@src/consents/service/consents-service', () => ({
+vi.mock(import('@src/consents/service/consents-service'), () => ({
   createConsentsService: () => consentsService
 }))
 
