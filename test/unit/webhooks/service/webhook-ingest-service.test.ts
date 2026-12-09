@@ -25,6 +25,7 @@ const buildDeduplicationEntity = (
 
 const buildTestContext = () => {
   const getConfig = vi.fn<SSMConfigProvider['get']>().mockResolvedValue({ ecospend: SIGNING_KEY })
+
   const getWebhookEvent = vi
     .fn<WebhookDeduplicationRepository['getWebhookEvent']>()
     .mockResolvedValue(undefined)

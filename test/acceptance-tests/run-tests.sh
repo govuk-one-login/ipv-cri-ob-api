@@ -6,6 +6,7 @@ set -euo pipefail
 
 STACK_NAME="${SAM_STACK_NAME:?SAM_STACK_NAME is not set}"
 AWS_REGION="${AWS_REGION:-eu-west-2}"
+PARAMETER_PREFIX=${PARAMETER_PREFIX:-${STACK_NAME}}
 
 echo "STACK_NAME: ${STACK_NAME}"
 echo "AWS_REGION: ${AWS_REGION}"
@@ -41,5 +42,6 @@ export PUBLIC_API_BASE_URL
 export PRIVATE_API_BASE_URL
 export TEST_HARNESS_URL
 export ENVIRONMENT
+export PARAMETER_PREFIX
 
 npm run test:api

@@ -23,7 +23,6 @@ const createConsent = async (world: OBWorld, bankId: string): Promise<void> => {
 
 Given('I have created a consent', async function (this: OBWorld) {
   this.bankId = await onlineBankId(this)
-  await createConsent(this, this.bankId)
   assert.equal(this.lastResponse.status(), 201)
   this.consentId = this.lastResponse.json<ConsentsResponse>().id
 })

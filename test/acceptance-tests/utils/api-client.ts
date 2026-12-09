@@ -2,6 +2,7 @@ import type { TokenResponse } from '../clients/token-client'
 
 import { IdentityVerificationClient } from '../clients/identity-verification-client'
 import { IssueCredentialClient } from '../clients/issue-credential-client'
+import { WebhooksClient } from '../clients/webhooks-client'
 
 export interface ApiResponse {
   json: <T = unknown>() => T
@@ -12,6 +13,11 @@ export interface ApiResponse {
 export interface AuthenticatedClients {
   identityVerification: IdentityVerificationClient
   issueCredential: IssueCredentialClient
+}
+
+export interface PublicClients {
+  issueCredential: IssueCredentialClient
+  webhook: WebhooksClient
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000
@@ -57,6 +63,14 @@ export function createAuthenticatedClients(
   return {
     identityVerification: new IdentityVerificationClient(baseUrl, access_token),
     issueCredential: new IssueCredentialClient(baseUrl, access_token)
+  }
+}
+
+export function createPublicClients(baseUrl: string, tokenResponse?: TokenResponse): PublicClients {
+  const { access_token } = tokenResponse ?? { access_token: '' }
+  return {
+    issueCredential: new IssueCredentialClient(baseUrl, access_token),
+    webhook: new WebhooksClient(baseUrl)
   }
 }
 
