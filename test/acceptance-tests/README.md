@@ -26,6 +26,7 @@ Tests run against a deployed CloudFormation stack and require some configuration
 | `TEST_HARNESS_URL`     | Yes      | —           | URL of the test harness `/start` endpoint used to create session JWTs                          |
 | `AWS_REGION`           | No       | `eu-west-2` | AWS region to use                                                                              |
 | `ENVIRONMENT`          | Yes      | —           | Value of the 'Environment' parameter for deployed API stack. Builds the consent `return_url`   |
+| `PARAMETER_PREFIX`     | No      | —           | Prefix on path for where parameters should be read. Used to utilise sensitive click ops parameters   |
 
 You can provide this configuration in a number of ways:
 
@@ -41,12 +42,15 @@ cp test/acceptance-tests/.env.example test/acceptance-tests/.env
 
 The `run-tests.sh` script fetches the configuration directly from a deployed stack (`SAM_STACK_NAME`)
 
-| Variable               | Source                                                     |
-|------------------------|------------------------------------------------------------|
-| `PUBLIC_API_BASE_URL`  | `PublicApiBaseUrl` output of the api stack                 |
-| `PRIVATE_API_BASE_URL` | `PrivateApiBaseUrl` output of the api stack                |
-| `TEST_HARNESS_URL`     | `TestHarnessExecuteUrl` output of the test-resources stack |
-| `ENVIRONMENT`          | `Environment` parameter of the api stack                   |
+| Variable               | Source                                                       |
+|------------------------|--------------------------------------------------------------|
+| `PUBLIC_API_BASE_URL`  | `PublicApiBaseUrl` output of the api stack                   |
+| `PRIVATE_API_BASE_URL` | `PrivateApiBaseUrl` output of the api stack                  |
+| `TEST_HARNESS_URL`     | `TestHarnessExecuteUrl` output of the test-resources stack   |
+| `ENVIRONMENT`          | `Environment` parameter of the api stack                     |
+| `PARAMETER_PREFIX`     | Defaults to stack name of the `SAM_STACK_NAME` deployed stack|
+
+(`PARAMETER_PREFIX` should be set to the pipeline stack to make use of click opsed params)
 
 ## Running Tests
 
@@ -63,7 +67,7 @@ Or let the `run-tests.sh` script resolve everything from a deployed stack for yo
 
 ```bash
 aws sso login --profile <profile>
-AWS_PROFILE=<profile> SAM_STACK_NAME=<stack-name> ./test/acceptance-tests/run-tests.sh
+AWS_PROFILE=<profile> SAM_STACK_NAME=<stack-name> PARAMETER_PREFIX=<pipeline-stack-name> ./test/acceptance-tests/run-tests.sh
 ```
 
 ### In CodePipeline
