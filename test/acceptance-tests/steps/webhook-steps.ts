@@ -11,7 +11,7 @@ When(
       record_type: recordType,
       event_value: eventValue
     })
-    const signature = await this.webhook.generateSignature(webhookBody, 'ecospend')
+    const signature = await this.webhook.generateSignature(webhookBody)
     this.lastResponse = await this.webhook.postWebhook(webhookBody, signature)
   }
 )

@@ -1,5 +1,4 @@
 import { apiFetch, type ApiResponse, mergeHeaders } from '../utils/api-client'
-import { ssmConfigProvider } from '../utils/ssm-config-provider'
 import { createHmac } from 'node:crypto'
 
 export class WebhooksClient {
@@ -9,10 +8,8 @@ export class WebhooksClient {
     this.endpoint = `${baseUrl}`
   }
 
-  async generateSignature(requestBody: Buffer | string, thirdparty: string): Promise<string> {
-    const signingSecret = await ssmConfigProvider.getByName(
-      `/${process.env['PARAMETER_PREFIX']}/webhook-ingest/signing-secrets/${thirdparty}`
-    )
+  async generateSignature(requestBody: Buffer | string): Promise<string> {
+    const signingSecret = process.env['SIGNING_SECRET']
 
     return createHmac('sha256', signingSecret ?? '')
       .update(requestBody)
