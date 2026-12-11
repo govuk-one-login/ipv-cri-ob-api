@@ -3,8 +3,18 @@ import type { OBWorld } from '../world'
 
 import { validTokenRequest } from '../data/token'
 import { createSession } from '../helpers/session'
-import { createAuthenticatedClients, getPublicBaseUrl } from '../utils/api-client'
+import {
+  createAuthenticatedClients,
+  createPublicClients,
+  getPublicBaseUrl
+} from '../utils/api-client'
 import { Before } from '@cucumber/cucumber'
+
+Before({}, async function (this: OBWorld) {
+  const publicBaseUrl = getPublicBaseUrl()
+  const { webhook } = createPublicClients(publicBaseUrl)
+  this.webhook = webhook
+})
 
 Before({ tags: '@needs-session', timeout: 30000 }, async function (this: OBWorld) {
   await createSession(this)

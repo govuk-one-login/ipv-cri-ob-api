@@ -7,15 +7,19 @@ Feature: Open Banking Verification Journey
     And the response body should have field "banks"
     And the response body should have field "profile"
 
-    Given I have created a consent
+    When I create a consent for an online bank
     Then the response status should be 201
-    And the response body should have field "id"
+    When I have created a consent
+    Then the response body should have field "id"
     And the response body should have field "url"
 
-    When I post identity verification for the created consent
+    When I post a "consent" webhook of value "Authorized"
     Then the response status should be 200
-    And the response body should have field "status"
-    And the response body field "status" should be "Match"
+    And I can see a WEBHOOK_RECEIVED audit event
+
+    When I post a "account_assessment" webhook of value "Valid"
+    Then the response status should be 200
+    And I can see a WEBHOOK_RECEIVED audit event
 
     When I request an authorization code
     And I exchange the authorisation code for a token
