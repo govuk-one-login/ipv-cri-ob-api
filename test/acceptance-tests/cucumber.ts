@@ -8,7 +8,10 @@ try {
 } catch {}
 
 const sharedOptions: Partial<IConfiguration> = {
-  format: [process.stdout.isTTY ? 'progress-bar' : 'progress'],
+  format: [
+    process.stdout.isTTY ? 'progress-bar' : 'progress',
+    'html:test/acceptance-tests/reports/cucumber-report.html'
+  ],
   paths: ['test/acceptance-tests/features/**/*.feature'],
   require: ['test/acceptance-tests/world.ts', 'test/acceptance-tests/steps/**/*.ts'],
   requireModule: ['tsx']

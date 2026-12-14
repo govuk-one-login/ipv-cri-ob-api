@@ -6,6 +6,7 @@ import { BanksClient } from './clients/banks-client'
 import { ConsentsClient } from './clients/consents-client'
 import { SessionClient } from './clients/session-client'
 import { TokenClient } from './clients/token-client'
+import { WebhooksClient } from './clients/webhooks-client'
 import { type ApiResponse, getPrivateBaseUrl, getPublicBaseUrl } from './utils/api-client'
 import { setWorldConstructor, World } from '@cucumber/cucumber'
 
@@ -111,6 +112,14 @@ export class OBWorld extends World {
     this._sessionState = value
   }
 
+  get webhook(): WebhooksClient {
+    if (!this._webhook) throw new Error('webhook not initialised — did the Before hook run?')
+    return this._webhook
+  }
+  set webhook(value: WebhooksClient) {
+    this._webhook = value
+  }
+
   private _accessToken: string | undefined
   private _authCode: string | undefined
   private _bankId: string | undefined
@@ -123,6 +132,7 @@ export class OBWorld extends World {
   private _sessionId: string | undefined
   private _sessionRedirectUri: string | undefined
   private _sessionState: string | undefined
+  private _webhook: undefined | WebhooksClient
 
   constructor(options: IWorldOptions) {
     super(options)
@@ -132,6 +142,7 @@ export class OBWorld extends World {
     this.token = new TokenClient(publicBaseUrl)
     this._banks = new BanksClient(privateBaseUrl, NO_SESSION_ID)
     this._consents = new ConsentsClient(privateBaseUrl, NO_SESSION_ID)
+    this._webhook = new WebhooksClient(publicBaseUrl)
   }
 }
 

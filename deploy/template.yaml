@@ -2728,6 +2728,12 @@ Outputs:
     Export:
       Name: !Sub ${AWS::StackName}-PublicApiBaseUrl
 
+  PublicApiBaseUrlDns:
+    Description: DNS address of the Public Open Banking API Gateway
+    Value: !Sub "https://api.review-ob.${Environment}.account.gov.uk"
+    Export:
+      Name: !Sub ${AWS::StackName}-PublicApiBaseUrlDns
+
   PrivateApiGatewayId:
     Description: CRI Open Banking Private API Gateway ID
     Value: !Sub "${PrivateAPI}"

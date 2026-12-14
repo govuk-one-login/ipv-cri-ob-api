@@ -2,8 +2,10 @@
 Feature: Identity Verification Endpoint - Happy Path Scenarios
 
   Scenario: Post identity verification for a consent
-    Given I have created a consent
-    When I post identity verification for the created consent
+    Given I create a consent for an online bank
+    Then the response status should be 201
+    When I have created a consent
+    And I post identity verification for the created consent
     Then the response status should be 200
     And the response body should have field "id"
     And the response body should have field "consent_id"
@@ -12,8 +14,10 @@ Feature: Identity Verification Endpoint - Happy Path Scenarios
     And the response body field "status" should be "Match"
 
   Scenario Outline: Post identity verification with specific surnames returns expected status and score
-    Given I have created a consent
-    When I post identity verification for the created consent with surname "<surname>"
+    Given I create a consent for an online bank
+    Then the response status should be 201
+    When I have created a consent
+    And I post identity verification for the created consent with surname "<surname>"
     Then the response status should be 200
     And the response body field "consent_id" should be "<consent_id>"
     And the response body field "status" should be "<status>"
@@ -32,7 +36,9 @@ Feature: Identity Verification Endpoint - Happy Path Scenarios
       | IDENTITY_VERIFICATION_FAILED          | test-consent-id | Failed          | 0                      |
 
   Scenario: Post identity verification with invalid response surname returns 200 with Invalid status
-    Given I have created a consent
+    Given I create a consent for an online bank
+    Then the response status should be 201
+    Then I have created a consent
     When I post identity verification for the created consent with surname "IDENTITY_VERIFICATION_INVALID_RESPONSE"
     Then the response status should be 200
     And the response body field "status" should be "Invalid"

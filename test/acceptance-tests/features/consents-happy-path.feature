@@ -18,7 +18,9 @@ Feature: Consents Endpoint - Happy Path Scenarios
 
   @needs-session
   Scenario: Requesting again for the same bank returns the cached consent
-    Given I have created a consent
+    When I create a consent for an online bank
+    Then the response status should be 201
+    Then I have created a consent
     When I create a consent for the same bank
     Then the response status should be 200
     And the response body field "cached" should be "true"

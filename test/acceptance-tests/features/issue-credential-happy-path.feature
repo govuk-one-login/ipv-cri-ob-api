@@ -2,7 +2,9 @@
 Feature: Issue Credential Endpoint - Happy Path Scenarios
 
   Scenario: Issue a credential with a valid token returns a signed JWT
-    Given I have created a consent
+    Given I create a consent for an online bank
+    Then the response status should be 201
+    Then I have created a consent
     When I post identity verification for the created consent
     And I issue a credential
     Then the response status should be 200
