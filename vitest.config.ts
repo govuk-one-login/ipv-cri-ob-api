@@ -42,7 +42,8 @@ export default defineConfig({
             TOKEN_ROTATOR_REFRESH_WINDOW_SECONDS: '300',
             VC_DOMAIN: 'review-ob.unit-test.account.gov.uk',
             WEBHOOK_DEDUPLICATION_DB_TABLE_NAME: 'test-deduplication-table',
-            WEBHOOK_QUEUE_URL: 'https://sqs.example.test/webhook'
+            WEBHOOK_QUEUE_URL: 'https://sqs.example.test/webhook',
+            WEBHOOK_INGEST_CONFIG_PATHS: '/test-prefix/webhook-ingest/signing-secrets'
           },
           include: ['test/unit/**/*.test.ts'],
           name: 'unit',

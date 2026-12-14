@@ -60,12 +60,12 @@ fi
 PRIVATE_API_BASE_URL=$(get_stack_output "${STACK_NAME}" "PrivateApiBaseUrl")
 TEST_HARNESS_URL=$(get_stack_output "test-resources" "TestHarnessExecuteUrl")
 ENVIRONMENT=$(get_stack_parameter "${STACK_NAME}" "Environment")
-SIGNING_SECRET=$(get_ssm_parameter "/tests/${PARAMETER_PREFIX}/webhook-ingest/signing-secrets/ecospend")
+WEBHOOK_SIGNING_SECRET=$(get_ssm_parameter "/tests/${PARAMETER_PREFIX}/webhook-ingest/signing-secrets/acceptance-tests")
 
 export PUBLIC_API_BASE_URL
 export PRIVATE_API_BASE_URL
 export TEST_HARNESS_URL
 export ENVIRONMENT
-export SIGNING_SECRET
+export WEBHOOK_SIGNING_SECRET
 
 npm run test:api

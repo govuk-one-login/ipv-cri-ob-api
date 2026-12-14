@@ -16,7 +16,7 @@ import { createWebhookIngestService } from '@src/webhooks/service/webhook-ingest
 import middy from '@middy/core'
 import httpHeaderNormalizer from '@middy/http-header-normalizer'
 
-const webhookIngestConfigPathPrefix = `/${requireEnv('PARAMETER_PREFIX')}/webhook-ingest/signing-secrets`
+const webhookIngestConfigPaths = requireEnv('WEBHOOK_INGEST_CONFIG_PATHS').split(',')
 
 const webhookQueue = createWebhookQueue({ queueUrl: requireEnv('WEBHOOK_QUEUE_URL') }, sqsClient)
 
@@ -26,7 +26,7 @@ const webhookDeduplicationRepository = createWebhookDeduplicationRepository(
 )
 
 const webhookIngestService = createWebhookIngestService(
-  { configPath: webhookIngestConfigPathPrefix },
+  { configPaths: webhookIngestConfigPaths },
   { webhookQueue, webhookDeduplicationRepository, externalConfigProvider: ssmConfigProvider }
 )
 

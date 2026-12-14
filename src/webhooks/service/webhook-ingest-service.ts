@@ -22,7 +22,7 @@ interface WebhookIngestServiceCollaborators {
 }
 
 interface WebhookIngestServiceConfig {
-  configPath: string
+  configPaths: string[]
 }
 
 export const createWebhookIngestService = (
@@ -35,8 +35,13 @@ export const createWebhookIngestService = (
       return WebhookIngestStatus.PAYLOAD_INVALID
     }
 
-    const rawConfig = await collaborators.externalConfigProvider.get(config.configPath)
-    const parsedConfig = webhookIngestConfigSchema.safeParse(rawConfig)
+    const rawConfigs = await Promise.all(
+      config.configPaths.map(async (configPath) => ({
+        configPath,
+        parameters: await collaborators.externalConfigProvider.get(configPath)
+      }))
+    )
+    const parsedConfig = webhookIngestConfigSchema.safeParse(rawConfigs)
     if (!parsedConfig.success) {
       throw new Error(`Invalid webhooks config: ${describeZodIssues(parsedConfig.error)}`)
     }
@@ -44,8 +49,8 @@ export const createWebhookIngestService = (
 
     const isValidSignature = webhookIngestConfig.signingSecrets.some((signingSecret) =>
       verifySignature({
-        webhookSigningKey: signingSecret,
-        eventBody: eventBody,
+        signingSecret,
+        eventBody,
         providedSignature: signature
       })
     )
