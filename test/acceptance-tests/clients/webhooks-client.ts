@@ -9,11 +9,11 @@ export class WebhooksClient {
   }
 
   async generateSignature(requestBody: Buffer | string): Promise<string> {
-    const signingSecret = process.env['SIGNING_SECRET']
+    const signingSecret = process.env['WEBHOOK_SIGNING_SECRET']
 
-    return createHmac('sha256', signingSecret ?? '')
-      .update(requestBody)
-      .digest('hex')
+    if (!signingSecret) throw new Error('WEBHOOK_SIGNING_SECRET is not set')
+
+    return createHmac('sha256', signingSecret).update(requestBody).digest('hex')
   }
 
   async postWebhook(body: string, signature?: string, options?: RequestInit): Promise<ApiResponse> {

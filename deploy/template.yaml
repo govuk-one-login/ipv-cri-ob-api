@@ -82,6 +82,10 @@ Conditions:
   CreateTestResourcesParam: !And
     - !Condition IsDeployedFromPipeline
     - !Condition IsNotProduction
+  UseTestWebhookIngestConfig: !Or
+    - !Equals [ !Ref Environment, dev ]
+    - !Equals [ !Ref Environment, build ]
+    - !Equals [ !Ref Environment, staging ]
   StubAlarmsEnabled: !And
     - !Condition AlarmsEnabled
     - !Or
@@ -1332,6 +1336,14 @@ Resources:
           POWERTOOLS_SERVICE_NAME: !Sub "${CriIdentifier}-webhook-ingest"
           WEBHOOK_QUEUE_URL: !GetAtt WebhookQueue.QueueUrl
           WEBHOOK_DEDUPLICATION_DB_TABLE_NAME: !Ref WebhookDeduplicationTable
+          WEBHOOK_INGEST_CONFIG_PATHS: !If
+            - UseTestWebhookIngestConfig
+            - !Sub
+              - "/${Prefix}/webhook-ingest/signing-secrets,/tests/${Prefix}/webhook-ingest/signing-secrets"
+              - Prefix: !If [ UseParameterPrefix, !Ref ParameterPrefix, !Ref AWS::StackName ]
+            - !Sub
+              - "/${Prefix}/webhook-ingest/signing-secrets"
+              - Prefix: !If [ UseParameterPrefix, !Ref ParameterPrefix, !Ref AWS::StackName ]
       CodeSigningConfigArn: !If
         - UseCodeSigning
         - !Ref CodeSigningConfigArn
@@ -1354,6 +1366,14 @@ Resources:
               - UseParameterPrefix
               - !Sub "${ParameterPrefix}/webhook-ingest/*"
               - !Sub "${AWS::StackName}/webhook-ingest/*"
+        - !If
+          - UseTestWebhookIngestConfig
+          - SSMParameterReadPolicy:
+              ParameterName: !If
+                - UseParameterPrefix
+                - !Sub "tests/${ParameterPrefix}/webhook-ingest/*"
+                - !Sub "tests/${AWS::StackName}/webhook-ingest/*"
+          - !Ref AWS::NoValue
       ProvisionedConcurrencyConfig:
         !If
         - AddProvisionedConcurrency
