@@ -1,64 +1,121 @@
 {
-  "$schema": "https://raw.githubusercontent.com/govuk-one-login/quality-gates/refs/tags/v0.1.0/schemas/schema.json",
+  "$schema": "https://raw.githubusercontent.com/govuk-one-login/quality-gates/refs/tags/v0.19.0/schemas/schema.json",
   "services": [
     {
-      "quality-gates": [
+      "product": "Open-Banking-CRI",
+      "component": "ipv-cri-ob-api",
+      "promotionType": "securePipelines",
+      "automated": [
         {
-          "check-types": ["code style and linting", "secret scanning"],
-          "config": {
-            "file": ".github/workflows/check-pr.yml",
-            "name": "pre-commit",
-            "path": "jobs.pre-commit"
-          },
           "phase": "pre-merge",
-          "provider": "GitHub"
-        },
-        {
-          "check-types": ["code style and linting"],
-          "config": {
-            "file": ".github/workflows/check-pr.yml",
-            "name": "Run vite build check",
-            "path": "jobs.vite-build-check"
-          },
-          "phase": "pre-merge",
-          "provider": "GitHub"
-        },
-        {
-          "check-types": ["code style and linting"],
-          "config": {
-            "file": ".github/workflows/check-pr.yml",
-            "name": "Run ts style check",
-            "path": "jobs.ts-style-check"
-          },
-          "phase": "pre-merge",
-          "provider": "GitHub"
-        },
-        {
-          "check-types": ["unit"],
-          "config": {
-            "file": ".github/workflows/check-pr.yml",
-            "name": "Run Unit tests",
-            "path": "jobs.unit-tests"
-          },
-          "phase": "pre-merge",
-          "provider": "GitHub"
-        },
-        {
-          "check-types": [
-            "code style and linting",
-            "unit test coverage",
-            "vulnerability detection"
+          "provider": "GitHub",
+          "checks": [
+            {
+              "name": "code style and linting"
+            },
+            {
+              "name": "secret scanning"
+            }
           ],
-          "config": {
-            "file": ".github/workflows/check-pr.yml",
-            "name": "Sonar Scan",
-            "path": "jobs.sonar-scan"
-          },
+          "file": ".github/workflows/pr-check.yml",
+          "path": "$.jobs.pre-commit"
+        },
+        {
           "phase": "pre-merge",
-          "provider": "GitHub"
+          "provider": "GitHub",
+          "checks": [
+            {
+              "name": "unit",
+              "purpose": ["regression"]
+            }
+          ],
+          "file": ".github/workflows/pr-check.yml",
+          "path": "$.jobs.tests"
+        },
+        {
+          "phase": "pre-merge",
+          "provider": "GitHub",
+          "checks": [
+            {
+              "name": "integration",
+              "scope": "component",
+              "purpose": ["regression"]
+            }
+          ],
+          "file": ".github/workflows/pr-check.yml",
+          "path": "$.jobs.api-tests"
+        },
+        {
+          "phase": "pre-merge",
+          "provider": "GitHub",
+          "checks": [
+            {
+              "name": "code quality"
+            },
+            {
+              "name": "unit test coverage"
+            },
+            {
+              "name": "vulnerability detection"
+            }
+          ],
+          "file": ".github/workflows/scan-repo.yml",
+          "path": "$.jobs.sonar"
+        },
+        {
+          "phase": "pre-merge",
+          "provider": "GitHub",
+          "checks": [
+            {
+              "name": "vulnerability detection"
+            }
+          ],
+          "file": ".github/workflows/scan-repo.yml",
+          "path": "$.jobs.codeql"
         }
       ],
-      "service-tag": "ipv-cri-ob-api"
+      "outOfBand": [
+        {
+          "phase": "production",
+          "provider": "GitHub",
+          "checks": [
+            {
+              "name": "unit",
+              "purpose": ["regression"]
+            }
+          ],
+          "file": ".github/workflows/scan-repo.yml",
+          "path": "$.jobs.coverage"
+        },
+        {
+          "phase": "production",
+          "provider": "GitHub",
+          "checks": [
+            {
+              "name": "code quality"
+            },
+            {
+              "name": "unit test coverage"
+            },
+            {
+              "name": "vulnerability detection"
+            }
+          ],
+          "file": ".github/workflows/scan-repo.yml",
+          "path": "$.jobs.sonar"
+        },
+        {
+          "phase": "production",
+          "provider": "GitHub",
+          "checks": [
+            {
+              "name": "vulnerability detection"
+            }
+          ],
+          "file": ".github/workflows/scan-repo.yml",
+          "path": "$.jobs.codeql"
+        }
+      ]
     }
   ]
 }
