@@ -1,3 +1,9 @@
+export interface PostedWebhook {
+  consentId: string
+  eventValue: string
+  recordType: string
+}
+
 export const buildWebhookBody = (overrides: Record<string, number | string> = {}) => {
   const dateNow = new Date()
 

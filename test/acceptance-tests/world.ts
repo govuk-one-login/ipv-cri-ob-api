@@ -1,5 +1,6 @@
 import type { IdentityVerificationClient } from './clients/identity-verification-client'
 import type { IssueCredentialClient } from './clients/issue-credential-client'
+import type { PostedWebhook } from './data/webhook'
 import type { IWorldOptions } from '@cucumber/cucumber'
 
 import { BanksClient } from './clients/banks-client'
@@ -84,6 +85,14 @@ export class OBWorld extends World {
     this._lastResponse = value
   }
 
+  get lastWebhook(): PostedWebhook {
+    if (!this._lastWebhook) throw new Error('lastWebhook not set — did a webhook step run first?')
+    return this._lastWebhook
+  }
+  set lastWebhook(value: PostedWebhook) {
+    this._lastWebhook = value
+  }
+
   get sessionId(): string {
     if (!this._sessionId) throw new Error('sessionId not set — did the Before hook run?')
     return this._sessionId
@@ -129,6 +138,7 @@ export class OBWorld extends World {
   private _identityVerification: IdentityVerificationClient | undefined
   private _issueCredential: IssueCredentialClient | undefined
   private _lastResponse: ApiResponse | undefined
+  private _lastWebhook: PostedWebhook | undefined
   private _sessionId: string | undefined
   private _sessionRedirectUri: string | undefined
   private _sessionState: string | undefined

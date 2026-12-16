@@ -2,7 +2,6 @@ import type { TokenResponse } from '../clients/token-client'
 import type { OBWorld } from '../world'
 
 import { createSession } from '../helpers/session'
-import { type TestHarnessOverrides } from '../helpers/test-harness'
 import {
   apiFetch,
   createAuthenticatedClients,
@@ -10,10 +9,11 @@ import {
   getPublicBaseUrl
 } from '../utils/api-client'
 import { Given, When } from '@cucumber/cucumber'
+import { type HeadlessCoreStubOverrides } from '@govuk-one-login/cri-test-resources-helpers'
 
 import lowConfidenceOverride from '../data/overrides/low-confidence.json' with { type: 'json' }
 
-const profiles: Record<string, TestHarnessOverrides> = {
+const profiles: Record<string, HeadlessCoreStubOverrides> = {
   default: {},
   'low-confidence': lowConfidenceOverride
 }
