@@ -89,6 +89,45 @@ paths:
         uri:
           Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ConsentsFunction.Arn}:live/invocations
         type: "aws_proxy"
+  /evidence:
+    get:
+      summary: "GET whether the evidence for the caller's session is ready"
+      parameters:
+        - $ref: "#/components/parameters/SessionHeader"
+      responses:
+        "200":
+          description: "200 response (evidence is ready)"
+        "202":
+          description: "202 response (evidence is not ready yet)"
+          headers:
+            Retry-After:
+              description: "Seconds to wait before retrying"
+              schema:
+                type: "integer"
+        "400":
+          description: "400 response (no consent found for the session)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: "401 response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "500 response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      x-amazon-apigateway-request-validator: "Validate both"
+      x-amazon-apigateway-integration:
+        httpMethod: "POST"
+        uri:
+          Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${EvidenceAssemblerFunction.Arn}:live/invocations
+        type: "aws_proxy"
   /authorization:
     get:
       parameters:
