@@ -10,6 +10,15 @@ import {
 } from '../utils/api-client'
 import { Before } from '@cucumber/cucumber'
 
+// the audit events test harness can't be queried from staging atm
+const AUDIT_EVENTS_ENVIRONMENTS = ['dev', 'build']
+
+Before({ tags: '@needs-audit-events' }, function () {
+  return AUDIT_EVENTS_ENVIRONMENTS.includes(process.env['ENVIRONMENT'] ?? '')
+    ? undefined
+    : 'skipped'
+})
+
 Before({}, async function (this: OBWorld) {
   const publicBaseUrl = getPublicBaseUrl()
   const { webhook } = createPublicClients(publicBaseUrl)

@@ -13,7 +13,7 @@ Feature: Webhooks Endpoint - Unhappy Path Scenarios
     When Ecospend sends a "Consent.Authorized" webhook with an invalid signature
     Then the response status should be 401
 
-  @needs-session
+  @needs-session @needs-audit-events
   Scenario: Unrecognised webhooks do not generate an audit event
     When I create a consent for an online bank
     Then the response status should be 201
