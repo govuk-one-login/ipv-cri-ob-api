@@ -1,7 +1,7 @@
 @QualityGateIntegrationTest @api-test
 Feature: Webhooks Endpoint - Happy Path Scenarios
 
-  @needs-session
+  @needs-session @needs-audit-events
   Scenario: The user authorised a consent
     When I create a consent for an online bank
     Then the response status should be 201
