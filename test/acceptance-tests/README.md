@@ -8,7 +8,7 @@ End-to-end API acceptance tests for the Open Banking Credential Issuer API. Test
 |----------------------------------------------------------------------------------|-------------------------------------------------------------|
 | [Cucumber.js](https://github.com/cucumber/cucumber-js)                           | BDD test runner — feature files drive test execution        |
 | [TypeScript](https://www.typescriptlang.org/)                                    | All step definitions and clients are written in TypeScript  |
-| [AWS SDK v3](https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/)            | Signs requests to the test harness via SigV4                |
+| [`cri-test-resources-helpers`](https://github.com/govuk-one-login/ipv-cri-ts-common/tree/main/packages/cri-test-resources-helpers) | SigV4-signed calls to the test harness to start sessions and poll audit events |
 | [Node.js `fetch`](https://nodejs.org/en/blog/announcements/v21-release-announce) | HTTP client used by all API clients                         |
 | Docker                                                                           | `test.Dockerfile` packages the tests for pipeline execution |
 
@@ -23,9 +23,10 @@ Tests run against a deployed CloudFormation stack and require some configuration
 |------------------------|----------|-------------|------------------------------------------------------------------------------------------------|
 | `PUBLIC_API_BASE_URL`  | Yes      | —           | Public base URL for the Open Banking API (`/token`,`/consents`, `/credential/issue`, `/banks`) |
 | `PRIVATE_API_BASE_URL` | Yes      | —           | Base URL for OAuth endpoints (`/session`, `/authorization`)                                    |
-| `TEST_HARNESS_URL`     | Yes      | —           | URL of the test harness `/start` endpoint used to create session JWTs                          |
+| `TEST_HARNESS_URL`     | Yes      | —           | URL of the test harness; `/start` creates session JWTs and `/events` reads audit events        |
 | `AWS_REGION`           | No       | `eu-west-2` | AWS region to use                                                                              |
-| `ENVIRONMENT`          | Yes      | —           | Value of the 'Environment' parameter for deployed API stack. Builds the consent `return_url`   |
+| `ENVIRONMENT`          | Yes      | —           | Value of the 'Environment' parameter for deployed API stack. Builds the consent `return_url` and audit `component_id` |
+| `AUDIT_EVENT_NAME_PREFIX` | Yes   | —           | Prefix on audit event names (e.g. `<prefix>_WEBHOOK_RECEIVED`)                                 |
 | `PARAMETER_PREFIX`     | No      | —           | Prefix on path for where parameters should be read. Used to utilise sensitive click ops parameters   |
 
 You can provide this configuration in a number of ways:
@@ -48,6 +49,7 @@ The `run-tests.sh` script fetches the configuration directly from a deployed sta
 | `PRIVATE_API_BASE_URL` | `PrivateApiBaseUrl` output of the api stack                  |
 | `TEST_HARNESS_URL`     | `TestHarnessExecuteUrl` output of the test-resources stack   |
 | `ENVIRONMENT`          | `Environment` parameter of the api stack                     |
+| `AUDIT_EVENT_NAME_PREFIX` | Resolved `AuditEventNamePrefix` parameter of the api stack |
 | `PARAMETER_PREFIX`     | Defaults to stack name of the `SAM_STACK_NAME` deployed stack|
 
 (`PARAMETER_PREFIX` should be set to the pipeline stack to make use of click opsed params)

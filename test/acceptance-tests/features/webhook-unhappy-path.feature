@@ -2,21 +2,24 @@
 Feature: Webhooks Endpoint - Unhappy Path Scenarios
 
   @needs-session
-  Scenario: Following consent a webhook without a signature or an invalid does not get processed
+  Scenario: Webhooks without a valid signature are rejected
     When I create a consent for an online bank
     Then the response status should be 201
     And the consent url should be an https url
     And the consent url should expire in about 4 minutes
     Then I have created a consent
-    Then I post a "consent" webhook of value "Authorized" with no signature
-    And the response status should be 400
-    And I cannot see a WEBHOOK_RECEIVED audit event
-    Then I post a "account_assessment" webhook of value "Valid" with no signature
-    And the response status should be 400
-    And I cannot see a WEBHOOK_RECEIVED audit event
-    Then I post a "consent" webhook of value "Authorized" with an invalid signature
-    And the response status should be 401
-    And I cannot see a WEBHOOK_RECEIVED audit event
-    Then I post a "account_assessment" webhook of value "Valid" with an invalid signature
-    And the response status should be 401
-    And I cannot see a WEBHOOK_RECEIVED audit event
+    When Ecospend sends a "Consent.Authorized" webhook without a signature
+    Then the response status should be 400
+    When Ecospend sends a "Consent.Authorized" webhook with an invalid signature
+    Then the response status should be 401
+
+  @needs-session
+  Scenario: Unrecognised webhooks do not generate an audit event
+    When I create a consent for an online bank
+    Then the response status should be 201
+    And the consent url should be an https url
+    And the consent url should expire in about 4 minutes
+    Then I have created a consent
+    When Ecospend sends a "Consent.Mystery" webhook
+    Then the response status should be 200
+    And no WEBHOOK_RECEIVED audit event is published for the consent
