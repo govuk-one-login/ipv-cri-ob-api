@@ -5,6 +5,7 @@ import type { IWorldOptions } from '@cucumber/cucumber'
 
 import { BanksClient } from './clients/banks-client'
 import { ConsentsClient } from './clients/consents-client'
+import { EvidenceClient } from './clients/evidence-client'
 import { SessionClient } from './clients/session-client'
 import { TokenClient } from './clients/token-client'
 import { WebhooksClient } from './clients/webhooks-client'
@@ -59,6 +60,10 @@ export class OBWorld extends World {
     return this._consents
   }
 
+  get evidence(): EvidenceClient {
+    return this._evidence
+  }
+
   get identityVerification(): IdentityVerificationClient {
     if (!this._identityVerification)
       throw new Error('identityVerification not initialised — did the Before hook run?')
@@ -102,6 +107,7 @@ export class OBWorld extends World {
     const privateBaseUrl = getPrivateBaseUrl()
     this._banks = new BanksClient(privateBaseUrl, value)
     this._consents = new ConsentsClient(privateBaseUrl, value)
+    this._evidence = new EvidenceClient(privateBaseUrl, value)
   }
 
   get sessionRedirectUri(): string {
@@ -135,6 +141,7 @@ export class OBWorld extends World {
   private _banks: BanksClient
   private _consentId: string | undefined
   private _consents: ConsentsClient
+  private _evidence: EvidenceClient
   private _identityVerification: IdentityVerificationClient | undefined
   private _issueCredential: IssueCredentialClient | undefined
   private _lastResponse: ApiResponse | undefined
@@ -152,6 +159,7 @@ export class OBWorld extends World {
     this.token = new TokenClient(publicBaseUrl)
     this._banks = new BanksClient(privateBaseUrl, NO_SESSION_ID)
     this._consents = new ConsentsClient(privateBaseUrl, NO_SESSION_ID)
+    this._evidence = new EvidenceClient(privateBaseUrl, NO_SESSION_ID)
     this._webhook = new WebhooksClient(publicBaseUrl)
   }
 }
