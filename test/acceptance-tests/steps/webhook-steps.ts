@@ -9,6 +9,7 @@ import { pollForAuditEvents } from '@govuk-one-login/cri-test-resources-helpers'
 import assert from 'node:assert/strict'
 
 const AUDIT_EVENT_WAIT_MS = 30_000
+const AUDIT_EVENT_ABSENCE_WAIT_MS = 15_000
 
 interface WebhookReceivedEvent {
   extensions: {
@@ -17,6 +18,19 @@ interface WebhookReceivedEvent {
     recordType: string
   }
 }
+
+const pollForWebhookReceivedEvents = (
+  matches: (event: WebhookReceivedEvent) => boolean,
+  timeoutMs: number
+): Promise<WebhookReceivedEvent[]> =>
+  pollForAuditEvents<WebhookReceivedEvent>({
+    baseUrl: getTestHarnessExecuteUrl(),
+    eventName: auditEventName('WEBHOOK_RECEIVED'),
+    partition: { componentId: componentId() },
+    matches,
+    timeoutMs,
+    pollIntervalMs: 2_000
+  })
 
 const prepareWebhook = (world: OBWorld, webhookType: string): string => {
   const [recordType, eventValue] = webhookType.split('.')
@@ -58,17 +72,28 @@ Then(
   { timeout: AUDIT_EVENT_WAIT_MS + 10_000 },
   async function (this: OBWorld) {
     const { consentId, eventValue, recordType } = this.lastWebhook
-    const events = await pollForAuditEvents<WebhookReceivedEvent>({
-      baseUrl: getTestHarnessExecuteUrl(),
-      eventName: auditEventName('WEBHOOK_RECEIVED'),
-      partition: { componentId: componentId() },
-      matches: ({ extensions }) =>
+    const events = await pollForWebhookReceivedEvents(
+      ({ extensions }) =>
         extensions.consentId === consentId &&
         extensions.recordType === recordType &&
         extensions.eventValue === eventValue,
-      timeoutMs: AUDIT_EVENT_WAIT_MS,
-      pollIntervalMs: 2_000
-    })
+      AUDIT_EVENT_WAIT_MS
+    )
     assert.equal(events.length, 1, `Expected one WEBHOOK_RECEIVED event, found ${events.length}`)
+  }
+)
+
+Then(
+  'no WEBHOOK_RECEIVED audit event is published for the consent',
+  { timeout: AUDIT_EVENT_ABSENCE_WAIT_MS + 10_000 },
+  async function (this: OBWorld) {
+    const { consentId } = this.lastWebhook
+    await assert.rejects(
+      pollForWebhookReceivedEvents(
+        ({ extensions }) => extensions.consentId === consentId,
+        AUDIT_EVENT_ABSENCE_WAIT_MS
+      ),
+      /Timed out waiting for events/
+    )
   }
 )
