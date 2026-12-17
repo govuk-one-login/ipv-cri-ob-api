@@ -5,6 +5,7 @@ import { IssueCredentialClient } from '../clients/issue-credential-client'
 import { WebhooksClient } from '../clients/webhooks-client'
 
 export interface ApiResponse {
+  header: (name: string) => null | string
   json: <T = unknown>() => T
   status: () => number
   text: () => string
@@ -41,6 +42,7 @@ export async function apiFetch(url: string, init?: RequestInit): Promise<ApiResp
   console.log(`← ${res.status} ${method} ${url}${res.status >= 400 ? ` | ${rawText}` : ''}`)
 
   return {
+    header: (name) => res.headers.get(name),
     json: <T>() => {
       try {
         return JSON.parse(rawText) as T
