@@ -1,10 +1,21 @@
+import type { BankListResponse } from '../clients/banks-client'
+import type { ConsentsResponse } from '../clients/consents-client'
 import type { OBWorld } from '../world'
 
-import { When } from '@cucumber/cucumber'
+import { authoriseAtMockBank } from '../clients/mock-bank-client'
+import { Given, When } from '@cucumber/cucumber'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const EVIDENCE_WAIT_MS = 60_000
 const NOT_READY_STATUS = 202
+
+Given('the user authorises the consent at their bank', async function (this: OBWorld) {
+  const { url } = this.lastResponse.json<ConsentsResponse>()
+  const { profile } = (await this.banks.getBanks()).json<BankListResponse>()
+  if (profile !== 'UAT') return // STUB doesn't need to do this
+
+  await authoriseAtMockBank(url)
+})
 
 When(
   'I request the evidence until it is ready',
