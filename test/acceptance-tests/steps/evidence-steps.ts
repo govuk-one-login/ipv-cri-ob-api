@@ -27,7 +27,12 @@ When(
       if (Date.now() > deadline) {
         throw new Error(`Evidence was not ready within ${EVIDENCE_WAIT_MS}ms`)
       }
-      await sleep(2_000)
+      const retryAfter = this.lastResponse.header('Retry-After')
+      const retryAfterSeconds = Number(retryAfter)
+      if (!retryAfter || !Number.isInteger(retryAfterSeconds) || retryAfterSeconds < 0) {
+        throw new Error(`Expected a Retry-After header in seconds, got ${retryAfter}`)
+      }
+      await sleep(retryAfterSeconds * 1000)
       this.lastResponse = await this.evidence.getEvidence()
     }
   }
