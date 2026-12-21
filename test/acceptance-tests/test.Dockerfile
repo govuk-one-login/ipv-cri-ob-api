@@ -1,4 +1,4 @@
-FROM amazonlinux:2023@sha256:82085f72b15db462da227bd8a45c925c72f9d6f25965d22f1c31c47e0a803d80
+FROM amazonlinux:2023@sha256:420626b3a88df1e5f87b9edb925aabe5ba35d1637b7ada340221f84895b61586
 
 RUN dnf install -y nodejs24 awscli && dnf clean all
 
